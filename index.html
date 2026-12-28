@@ -46,7 +46,9 @@ button.act.primary{background:var(--teal);color:#fff}
 .cmp{padding:6px 0 4px;display:grid;gap:10px}
 .cmp a{display:block;border:1px solid #e6e0d8;border-radius:12px;padding:11px 12px;text-decoration:none;color:inherit}
 .cmp a b{display:block;font-size:13.5px}
-.cmp a span{display:block;font-size:12px;color:var(--ink2);margin-top:3px}
+.cmp a span,.cmpnow span{display:block;font-size:12px;color:var(--ink2);margin-top:3px}
+.cmp .cmpnow{display:block;border:1px solid #0f766e;background:#f0fdfa;border-radius:12px;padding:11px 12px}
+.cmp .cmpnow b{display:block;font-size:13.5px}
 .hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:rgba(37,31,33,.82);color:#fff;font-size:12px;padding:8px 12px;border-radius:20px;z-index:4;transition:opacity .5s;pointer-events:none;max-width:90vw;text-align:center}
 @media(min-width:760px){.title b{font-size:17px}.acts{position:fixed;right:14px;top:14px}}
 </style>
@@ -344,7 +346,7 @@ function listLots(){
   const byQ = {};
   for (const l of D.lots){ (byQ[l.q] = byQ[l.q] || []).push(l); }
   const qs = Object.keys(byQ).map(Number).sort((a,b)=>a-b);
-  let html = `<p class="note" style="margin:2px 0 10px">${D.lots.length} lotes livres no Jardim dos Angicos, do mais barato ao mais caro. Toque para ver o valor e as formas de pagamento.</p>`;
+  let html = `<p class="note" style="margin:2px 0 10px">${D.lots.length} lotes livres no Jardim dos Angicos, do mais barato ao mais caro. Toque para ver o valor e as formas de pagamento.</p>` + CMP_HTML;
   html += qs.map(q=>{
     const items = byQ[q].sort((a,b)=>a.l-b.l);
     return `<div style="margin:12px 0 4px;font-weight:700;font-size:13px;color:#0f766e">Quadra ${q}</div>` +
@@ -357,12 +359,12 @@ function listLots(){
 }
 document.getElementById('lots').onclick = listLots;
 
-// compare block appended to the list header via a separate button? keep in sheet footer
-const cmp = document.createElement('div');
-cmp.innerHTML = `<div class="cmp">
-  <a href="https://juniogost.github.io/rdp-mapa/mapa3d/" target="_blank" rel="noopener"><b>Mapa atual do Reserva (2D/3D de lotes)</b><span>Melhor para: ver a planta exata, cada quadra e cada lote, com valores e proposta.</span></a>
+// compare block (shown inside the lots sheet)
+const CMP_HTML = `<div class="cmp">
+  <div style="font-size:12px;font-weight:700;color:#0f766e;margin-top:4px">Comparar versões</div>
+  <a href="https://juniogost.github.io/rdp-mapa/mapa3d/" target="_blank" rel="noopener"><b>Mapa atual do Reserva (3D de lotes)</b><span>Melhor para: ver a planta exata, cada quadra e cada lote, com valores e proposta.</span></a>
   <a href="https://juniogost.github.io/rdp-mapa/" target="_blank" rel="noopener"><b>Mapa 2D com tabela</b><span>Melhor para: consultar rápido o valor do lote no celular.</span></a>
-  <a href="#" id="cmpClose"><b>Esta cidade 3D</b><span>Melhor para: mostrar o bairro inteiro em 3D, o crescimento, a noite e onde ficam os lotes.</span></a>
+  <div class="cmpnow"><b>Esta cidade 3D (amostra)</b><span>Melhor para: mostrar o bairro inteiro em 3D, o crescimento, a noite e onde ficam os lotes.</span></div>
 </div>`;
 
 // buttons
