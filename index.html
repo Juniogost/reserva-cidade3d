@@ -429,9 +429,16 @@ function updateLabels(){
   if (now - lastLab < 250) return;
   lastLab = now;
   const cx = camera.position.x, cz = camera.position.z;
-  for (const sp of quadraLabels){
-    const d = Math.hypot(sp.position.x-cx, sp.position.z-cz);
+  const ordem = quadraLabels.map(sp => [sp, Math.hypot(sp.position.x-cx, sp.position.z-cz)]).sort((a,b)=>a[1]-b[1]);
+  const ocupados = [];
+  const vv = new THREE.Vector3();
+  for (const [sp, d] of ordem){
     if (d > 4200){ sp.visible = false; continue; }
+    vv.copy(sp.position).project(camera);
+    if (vv.z > 1){ sp.visible = false; continue; }
+    const px = (vv.x*0.5+0.5)*innerWidth, py = (-vv.y*0.5+0.5)*innerHeight;
+    if (ocupados.some(o => Math.abs(o[0]-px) < 40 && Math.abs(o[1]-py) < 20)){ sp.visible = false; continue; }
+    ocupados.push([px, py]);
     const h = screenH(19, d);
     sp.scale.set(h * sp.userData.aspect, h, 1);
     sp.visible = true;
