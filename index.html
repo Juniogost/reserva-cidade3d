@@ -296,7 +296,8 @@ function makePin(px, pz){
   ctx.font='500 32px system-ui'; ctx.fillStyle='#d7f3ee';
   ctx.fillText('traçado da planta oficial', 320, 116);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const spr = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false, depthWrite:false}));
+  spr.renderOrder = 20;
   spr.scale.set(150, 37.5, 1); spr.position.y = 112; pin.add(spr);
 }
 if (D.pin && !(Z && Z.length>2)) makePin(D.pin[0]*dm, -D.pin[1]*dm);
@@ -330,7 +331,8 @@ if (Z && Z.length>2){
   ctx.font='500 34px system-ui'; ctx.fillStyle='#d7f3ee';
   ctx.fillText('traçado da planta oficial', 256, 96);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const spr = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false}));
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({map:tex, transparent:true, depthTest:false, depthWrite:false}));
+  spr.renderOrder = 20;
   spr.scale.set(150, 37.5, 1); spr.position.y = 112; pin.add(spr);
 }
 
