@@ -166,7 +166,18 @@ window.DATA = D;
 
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9fc4e4);
+function skyTexture(top, mid, bottom){
+  const c=document.createElement('canvas'); c.width=8; c.height=256;
+  const g=c.getContext('2d');
+  const gr=g.createLinearGradient(0,0,0,256);
+  gr.addColorStop(0,top); gr.addColorStop(0.55,mid); gr.addColorStop(1,bottom);
+  g.fillStyle=gr; g.fillRect(0,0,8,256);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace;
+  return t;
+}
+const skyDay = skyTexture('#6ea6d8','#a9cbe6','#d8e6ee');
+const skyNight = skyTexture('#050a16','#0b1526','#16233a');
+scene.background = skyDay;
 scene.fog = new THREE.Fog(0xc3d9ea, 1600, 7200);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 20, 22000);
@@ -293,7 +304,9 @@ items.forEach((it, i)=>{
   const pos = g.attributes.position, nrm = g.attributes.normal;
   const h1 = Math.abs(Math.sin(it.flat[0]*0.0127 + it.flat[1]*0.0311));
   const roof = new THREE.Color().setHSL(0.045 + 0.02*h1, 0.42 + 0.14*h1, 0.50 + 0.06*h1);
-  const wall = new THREE.Color().setHSL(0.11, 0.28, 0.87);
+  const h2 = Math.abs(Math.sin(it.flat[0]*0.0231 + it.flat[1]*0.0173));
+  const h3 = Math.abs(Math.sin(it.flat[0]*0.0071 - it.flat[1]*0.0119));
+  const wall = new THREE.Color().setHSL(0.085 + 0.055*h2, 0.12 + 0.24*h3, 0.80 + 0.115*h2);
   const col = new Float32Array(pos.count*3);
   for (let vi=0; vi<pos.count; vi++){
     const c = nrm.getY(vi) > 0.5 ? roof : wall;
@@ -335,6 +348,8 @@ bmat.onBeforeCompile = (sh)=>{
       vec2 ff = fract(vec2(hz * 0.33, vW.y * 0.40));
       float wday = step(0.42, ff.x) * step(0.50, ff.y) * step(ff.y, 0.86);
       gl_FragColor.rgb *= (1.0 - 0.18 * wday * (1.0 - uNight));
+      float fl = fract(vW.y * 0.40);
+      gl_FragColor.rgb *= (1.0 - 0.09 * (1.0 - smoothstep(0.0, 0.075, fl)) * (1.0 - 0.4*uNight));
     }
     if (abs(vN.y) > 0.5) {
       float hb2 = fract(sin(dot(floor(vW.xz * 0.35), vec2(12.9898, 78.233))) * 43758.5453);
@@ -354,6 +369,7 @@ bmat.onBeforeCompile = (sh)=>{
     #include <fog_fragment>`);
 };
 const buildings = new THREE.Mesh(merged, bmat);
+buildings.receiveShadow = true;
 buildings.visible = false;
 scene.add(buildings);
 
@@ -405,7 +421,7 @@ const nightBtn = document.getElementById('night');
 function setNight(on){
   night = on;
   const P = on ? NIGHT : DAY;
-  scene.background.setHex(P.bg);
+  scene.background = on ? skyNight : skyDay;
   scene.fog.color.setHex(P.fog); scene.fog.near = P.fogN; scene.fog.far = P.fogF;
   ground.material.color.setHex(P.ground);
   roadMat.color.setHex(P.road);
