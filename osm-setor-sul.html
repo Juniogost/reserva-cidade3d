@@ -70,8 +70,8 @@ window.DATA = D;
 
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd6ecfa);
-scene.fog = new THREE.Fog(0xd6ecfa, 3200, 12000);
+scene.background = new THREE.Color(0xc4e3f7);
+scene.fog = new THREE.Fog(0xcfe6f5, 2000, 8000);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 1, 40000);
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -97,15 +97,15 @@ function frame(){
 }
 frame();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xdde3d6, 1.15));
-const sun = new THREE.DirectionalLight(0xffffff, 1.25);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e2cf, 1.0));
+const sun = new THREE.DirectionalLight(0xfff6e6, 1.45);
 sun.position.set(-900, 1700, 1200);
 scene.add(sun);
 
 // ---------- chão
 const ground = new THREE.Mesh(
   new THREE.PlaneGeometry(40000, 40000),
-  new THREE.MeshLambertMaterial({color:0xf2f0e7}));
+  new THREE.MeshLambertMaterial({color:0xf1ecdc}));
 ground.rotation.x = -Math.PI/2;
 scene.add(ground);
 
@@ -133,8 +133,8 @@ function flatMesh(list, y, color){
 }
 
 // ---------- parques (verde) e água (azul)
-const green = flatMesh(D.green, 0.35, 0xa9c98c); if (green) scene.add(green);
-const water = flatMesh(D.water, 0.45, 0x9dc4e0); if (water) scene.add(water);
+const green = flatMesh(D.green, 0.35, 0x8fc46a); if (green) scene.add(green);
+const water = flatMesh(D.water, 0.45, 0x7fb8e2); if (water) scene.add(water);
 
 // ---------- ruas (aparecem primeiro)
 const rg = [];
@@ -153,7 +153,7 @@ for (const r of D.roads){
     rg.push(g);
   }
 }
-const roadMat = new THREE.MeshLambertMaterial({color:0xc7c4b9, side:THREE.DoubleSide, transparent:true, opacity:1});
+const roadMat = new THREE.MeshLambertMaterial({color:0xb3ada0, side:THREE.DoubleSide, transparent:true, opacity:1});
 let roads = null;
 if (rg.length){
   roads = new THREE.Mesh(mergeGeometries(rg, false), roadMat);
@@ -184,6 +184,17 @@ const span = TOTAL - RISE - START;
 items.forEach((it, i)=>{
   const g = new THREE.ExtrudeGeometry(ringShape(it.flat), {depth:it.h, bevelEnabled:false, curveSegments:1});
   g.rotateX(-Math.PI/2);
+  // telha (topo) e parede em cores diferentes, com variação suave por prédio
+  const pos = g.attributes.position, nrm = g.attributes.normal;
+  const h1 = Math.abs(Math.sin(it.flat[0]*0.0127 + it.flat[1]*0.0311));
+  const roof = new THREE.Color().setHSL(0.045 + 0.02*h1, 0.42 + 0.14*h1, 0.50 + 0.06*h1);
+  const wall = new THREE.Color().setHSL(0.11, 0.28, 0.87);
+  const col = new Float32Array(pos.count*3);
+  for (let vi=0; vi<pos.count; vi++){
+    const c = nrm.getY(vi) > 0.5 ? roof : wall;
+    col[vi*3]=c.r; col[vi*3+1]=c.g; col[vi*3+2]=c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
   const delay = START + (items.length>1 ? i/(items.length-1) : 0) * span;
   geos.push(g); counts.push([g.attributes.position.count, delay]); metas.push(delay);
 });
@@ -195,7 +206,7 @@ for (const [cnt, delay] of counts){ aD.fill(delay, off, off+cnt); off += cnt; }
 merged.setAttribute('aDelay', new THREE.BufferAttribute(aD, 1));
 geos.forEach(g=>g.dispose());
 
-const bmat = new THREE.MeshLambertMaterial({color:0xd6d3cc});
+const bmat = new THREE.MeshLambertMaterial({vertexColors:true});
 const uT = {value:-1}, uRise = {value:RISE};
 bmat.onBeforeCompile = (sh)=>{
   sh.uniforms.uT = uT;
