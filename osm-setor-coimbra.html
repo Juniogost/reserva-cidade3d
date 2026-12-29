@@ -578,7 +578,8 @@ function labelSprite(txt){
   g.fillStyle='#ffd21e'; g.textBaseline='middle';
   g.fillText(txt, pad, c.height/2+2);
   const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, depthWrite:false, transparent:true}));
+  sp.renderOrder=999;
   const alvo=78; sp.scale.set(alvo, alvo*c.height/c.width, 1);
   return sp;
 }
