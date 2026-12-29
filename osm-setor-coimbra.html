@@ -135,6 +135,17 @@
   <a class="pcta alt" id="pmore" href="rota-panorama.html">Ver a apresentação completa</a>
   <div class="pnota" id="pnota"></div>
 </div>
+<div class="pcard" id="ucard">
+  <button class="pclose" id="uclose">×</button>
+  <h2 id="utip"></h2>
+  <div class="pemp" id="utorre"></div>
+  <div class="pval" id="uval"></div>
+  <div class="ptip" id="uarea"></div>
+  <div class="pend">Fluxo de pagamento (ato e sinal) sob consulta.</div>
+  <a class="pcta" id="ucta" target="_blank" rel="noopener">Falar no WhatsApp</a>
+  <a class="pcta alt" href="rota-panorama.html">Ver a apresentação completa</a>
+  <div class="pnota">Tabela EBM de 28/12/2026. Unidade e disponibilidade a confirmar. Torres em proporção aproximada, a partir dos renders da EBM.</div>
+</div>
 <div class="cap" id="cap"></div>
 <button class="exit" id="exit">✕ Sair do tour</button>
 <div class="cred">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) · contornos de prédios: Microsoft Building Footprints (ODbL) · 29/12/2026</div>
@@ -589,11 +600,70 @@ function labelSprite(txt){
 for (const p of PROPS){
   const box=new THREE.Mesh(new THREE.BoxGeometry(52,10,52),
     new THREE.MeshLambertMaterial({color:0xffd21e, emissive:0x6b5200}));
-  box.position.set(p.x, 5, p.z); box.userData.prop=p; pinGroup.add(box); pinHit.push(box);
+  box.position.set(p.x, 5, p.z); box.userData.prop=p; pinGroup.add(box); pinHit.push(box); box.visible=false;
   const sp=labelSprite(p.nome + ' · ' + p.val);
-  sp.position.set(p.x, 40, p.z); sp.userData.prop=p; pinGroup.add(sp); pinHit.push(sp);
+  sp.position.set(p.x, 88, p.z); sp.userData.prop=p; pinGroup.add(sp); pinHit.push(sp);
   p.box=box; p.label=sp; p.labRatio=sp.scale.y/sp.scale.x;
 }
+
+// ---------- TORRES DO ROTA PANORAMA (proporcao a partir dos renders da EBM)
+function facadeTex(base, glass, lit){
+  const c=document.createElement('canvas'); c.width=256; c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle=base; g.fillRect(0,0,256,512);
+  const cols=9, rows=22;
+  for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
+    const x=6+k*(244/cols), y=8+r*(496/rows);
+    g.fillStyle = (k%4===1) ? '#33414f' : glass;
+    g.fillRect(x, y, 244/cols-7, 496/rows-8);
+  }
+  g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,6,512); g.fillRect(250,0,6,512);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  return tex;
+}
+const texA=facadeTex('#e9e7e1','#8fa2b4'), texB=facadeTex('#e4e2dc','#869aad');
+texA.repeat.set(2,1); texB.repeat.set(2,1);
+const towerGroup=new THREE.Group();
+const P0=PROPS[0];
+towerGroup.position.set(P0.x, 0, P0.z);
+towerGroup.rotation.y = -0.35;
+function towerBox(w,h,d,tex,color){
+  const g=new THREE.BoxGeometry(w,h,d); g.translate(0,h/2,0);
+  const m=new THREE.MeshLambertMaterial({map:tex, color:color});
+  return new THREE.Mesh(g,m);
+}
+const podium=new THREE.Mesh(new THREE.BoxGeometry(50,6,24),
+  new THREE.MeshLambertMaterial({color:0x39414b}));
+podium.position.y=3; towerGroup.add(podium);
+const tA=towerBox(15,68,20,texA,0xffffff); tA.position.x=-13.5; towerGroup.add(tA);
+const tB=towerBox(15,62,20,texB,0xf2f0ea); tB.position.x= 13.5; towerGroup.add(tB);
+const corA=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshLambertMaterial({color:0xc3c8cd}));
+corA.position.set(-13.5,68.5,0); towerGroup.add(corA);
+const corB=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshLambertMaterial({color:0xc3c8cd}));
+corB.position.set(13.5,62.5,0); towerGroup.add(corB);
+tA.userData.unit={torre:'Torre A', tip:'1 quarto', area:'34,51 m²', de:'R$ 376.262,63', ate:'R$ 400.505,05'};
+tB.userData.unit={torre:'Torre B', tip:'2 quartos', area:'39,82 m²', de:'R$ 336.850,09', ate:''};
+towerGroup.visible=false; scene.add(towerGroup);
+tA.scale.y=0.001; tB.scale.y=0.001;
+const towerHit=[tA,tB];
+
+
+const ucard=document.getElementById('ucard');
+function openUnit(u, mesh){
+  document.getElementById('utip').textContent = u.torre + ' · ' + u.tip;
+  document.getElementById('utorre').textContent = 'Rota Panorama · EBM';
+  document.getElementById('uval').textContent = u.ate ? ('de ' + u.de + ' a ' + u.ate) : u.de;
+  document.getElementById('uarea').textContent = u.area + ' · 1 e 2 quartos também disponíveis na Torre A';
+  document.getElementById('ucta').href='https://wa.me/5562981428585?text='+encodeURIComponent('Oi! Vi o Rota Panorama no mapa 3D e quero saber do fluxo de pagamento.');
+  const wp=new THREE.Vector3(); mesh.getWorldPosition(wp);
+  fly={t:0, from:{pos:cam.position.clone(), tgt:ctr.target.clone()},
+       to:{pos:new THREE.Vector3(wp.x+70, 95, wp.z+95), tgt:new THREE.Vector3(wp.x, 40, wp.z)}};
+  setTimeout(()=>ucard.classList.add('on'), 900);
+}
+document.getElementById('uclose').addEventListener('click', ()=>ucard.classList.remove('on'));
+window.__openUnit = ()=>{ if(towerGroup.visible) openUnit(tA.userData.unit, tA); };
+
 const pcard=document.getElementById('pcard');
 function openProp(p){
   document.getElementById('pnome').textContent=p.nome;
@@ -603,6 +673,7 @@ function openProp(p){
   document.getElementById('pend').textContent=p.end;
   document.getElementById('pnota').textContent=p.nota;
   document.getElementById('pcta').href='https://wa.me/5562981428585?text='+encodeURIComponent('Oi! Vi o Rota Panorama no mapa 3D e quero saber dos apartamentos.');
+  ucard.classList.remove('on');
   pcard.classList.add('on');
   flyTo(p);
 }
@@ -622,7 +693,11 @@ renderer.domElement.addEventListener('pointerup', (ev)=>{
   ptr.y=-((ev.clientY-r.top)/r.height)*2+1;
   ray.setFromCamera(ptr, cam);
   const hit=ray.intersectObjects(pinHit, false)[0];
-  if (hit && hit.object.userData.prop) openProp(hit.object.userData.prop);
+  if (hit && hit.object.userData.prop){ openProp(hit.object.userData.prop); return; }
+  if (towerGroup.visible){
+    const h2=ray.intersectObjects(towerHit, false)[0];
+    if (h2 && h2.object.userData.unit){ openUnit(h2.object.userData.unit, h2.object); return; }
+  }
 });
 let chipsAtual='all';
 const chips=document.getElementById('chips');
@@ -646,6 +721,13 @@ function loop(){
     const nt = Math.min(t + dt, TOTAL);
     const c = applyTime(nt);
     if (nt >= TOTAL){ playing = false; cntEl.textContent = D.bld.length + " / " + D.bld.length; }
+  }
+  if (buildings.visible){
+    towerGroup.visible = true;
+    const tt=Math.max(0,Math.min(1,(uT.value - TOTAL*0.55)/(TOTAL*0.28)));
+    const e=1-Math.pow(1-tt,3);
+    tA.scale.y=Math.max(0.001,e);
+    tB.scale.y=Math.max(0.001,e*0.94);
   }
   if (tourOn) tickTour(dt);
   if (fly){
