@@ -75,16 +75,17 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xc4e3f7);
 scene.fog = new THREE.Fog(0xcfe6f5, 2000, 8000);
 
-const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 1, 40000);
-const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 20, 22000);
+const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 app.appendChild(renderer.domElement);
 
 const ctr = new OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.dampingFactor = 0.075;
 ctr.maxPolarAngle = Math.PI*0.487;
-ctr.minDistance = 60; ctr.maxDistance = 6000;
+ctr.minPolarAngle = Math.PI*0.115;   // nunca olhar de cima: senao a cidade vira planta 2D
+ctr.minDistance = 60; ctr.maxDistance = 3000;
 ctr.target.set(0,0,0);
 
 // enquadramento: em pé no celular a cidade tem que encher a tela, sem sobrar céu
@@ -92,7 +93,7 @@ let userMoved = false;
 ctr.addEventListener('start', ()=>{ userMoved = true; });
 function frame(){
   const asp = innerWidth/innerHeight;
-  if (asp < 0.85)      cam.position.set(760, 560, 980);    // celular em pé
+  if (asp < 0.85)      cam.position.set(780, 470, 1000);   // celular em pé
   else if (asp < 1.5)  cam.position.set(1020, 840, 1300);  // tablet / janela quadrada
   else                 cam.position.set(1280, 1060, 1520); // computador
   cam.lookAt(0,0,0); ctr.target.set(0,0,0); ctr.update();
@@ -106,7 +107,7 @@ scene.add(sun);
 
 // ---------- chão
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(40000, 40000),
+  new THREE.PlaneGeometry(26000, 26000),
   new THREE.MeshLambertMaterial({color:0xf1ecdc}));
 ground.rotation.x = -Math.PI/2;
 scene.add(ground);
@@ -129,14 +130,14 @@ function flatMesh(list, y, color){
     geos.push(g);
   }
   if (!geos.length) return null;
-  const m = new THREE.Mesh(mergeGeometries(geos, false), new THREE.MeshLambertMaterial({color, side:THREE.DoubleSide}));
+  const m = new THREE.Mesh(mergeGeometries(geos, false), new THREE.MeshLambertMaterial({color, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2}));
   geos.forEach(g=>g.dispose());
   return m;
 }
 
 // ---------- parques (verde) e água (azul)
-const green = flatMesh(D.green, 0.35, 0x8fc46a); if (green) scene.add(green);
-const water = flatMesh(D.water, 0.45, 0x7fb8e2); if (water) scene.add(water);
+const green = flatMesh(D.green, 1.1, 0x8fc46a); if (green) scene.add(green);
+const water = flatMesh(D.water, 1.7, 0x7fb8e2); if (water) scene.add(water);
 
 // ---------- ruas (aparecem primeiro)
 const rg = [];
@@ -149,13 +150,13 @@ for (const r of D.roads){
     const nx=-dz/len*w, nz=dx/len*w;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([
-      x1+nx,0.12,z1+nz,  x1-nx,0.12,z1-nz,  x2+nx,0.12,z2+nz,
-      x1-nx,0.12,z1-nz,  x2-nx,0.12,z2-nz,  x2+nx,0.12,z2+nz ],3));
+      x1+nx,0.8,z1+nz,  x1-nx,0.8,z1-nz,  x2+nx,0.8,z2+nz,
+      x1-nx,0.8,z1-nz,  x2-nx,0.8,z2-nz,  x2+nx,0.8,z2+nz ],3));
     g.computeVertexNormals();
     rg.push(g);
   }
 }
-const roadMat = new THREE.MeshLambertMaterial({color:0xb3ada0, side:THREE.DoubleSide, transparent:true, opacity:1});
+const roadMat = new THREE.MeshLambertMaterial({color:0xb3ada0, side:THREE.DoubleSide, transparent:true, opacity:1, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1});
 let roads = null;
 if (rg.length){
   roads = new THREE.Mesh(mergeGeometries(rg, false), roadMat);
