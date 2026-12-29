@@ -579,7 +579,7 @@ function labelSprite(txt){
   g.fillText(txt, pad, c.height/2+2);
   const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex, depthTest:false, transparent:true}));
-  const alvo=135; sp.scale.set(alvo, alvo*c.height/c.width, 1);
+  const alvo=78; sp.scale.set(alvo, alvo*c.height/c.width, 1);
   return sp;
 }
 for (const p of PROPS){
@@ -588,7 +588,7 @@ for (const p of PROPS){
   box.position.set(p.x, 5, p.z); box.userData.prop=p; pinGroup.add(box); pinHit.push(box);
   const sp=labelSprite(p.nome + ' · ' + p.val);
   sp.position.set(p.x, 40, p.z); sp.userData.prop=p; pinGroup.add(sp); pinHit.push(sp);
-  p.box=box; p.label=sp;
+  p.box=box; p.label=sp; p.labRatio=sp.scale.y/sp.scale.x;
 }
 const pcard=document.getElementById('pcard');
 function openProp(p){
@@ -654,6 +654,11 @@ function loop(){
   if (!tourOn && !fly) ctr.update();
   renderer.render(scene, cam);
   if (recLive) drawRec();
+  for (const p of PROPS){
+    const d = cam.position.distanceTo(p.label.position);
+    const k = Math.max(0.55, Math.min(3.2, d/260));
+    p.label.scale.set(78*k, 78*k*p.labRatio, 1);
+  }
 }
 loop();
 
