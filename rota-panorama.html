@@ -28,6 +28,18 @@
   .facts b{display:block;font-family:Georgia,serif;font-size:19px;color:var(--gold);font-weight:400}
   .facts span{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut)}
   section{padding:34px 22px}
+  /* valores */
+  .vdate{display:inline-block;font-size:10.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold);
+    border:1px solid rgba(217,180,106,.45);border-radius:999px;padding:5px 11px;margin:0 0 16px}
+  .vlist{display:flex;flex-direction:column;border-top:1px solid rgba(255,255,255,.1)}
+  .vrow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:14px 0;
+    border-bottom:1px solid rgba(255,255,255,.08)}
+  .vt{font-size:14.5px;color:var(--paper)}
+  .vt em{display:block;font-style:normal;font-size:11.5px;letter-spacing:.4px;color:var(--mut);margin-top:3px}
+  .vp{text-align:right;font-family:Georgia,serif;font-size:16.5px;color:var(--gold);white-space:nowrap}
+  .vp small{display:block;font-family:-apple-system,sans-serif;font-size:11px;color:var(--mut);margin-top:3px;white-space:normal}
+  .vp.cons{font-family:-apple-system,sans-serif;font-size:13px;color:var(--mut)}
+  .fine{font-size:12px;color:var(--mut);line-height:1.6;margin:16px 0 0}
   h2{font-size:26px;margin:0 0 12px}
   p{line-height:1.6;color:#d9d3c7;font-size:15px}
   .lead p{max-width:60ch}
@@ -140,8 +152,23 @@
   </section>
 
   <section class="cond">
-    <h2>Condições</h2>
-    <p>Valores e fluxos de pagamento sob consulta. Tabela vigente da EBM: 28/12/2026. Condições sujeitas a alteração sem aviso.</p>
+    <h2>Valores</h2>
+    <p class="vdate">Tabela EBM de 28/12/2026</p>
+    <div class="vlist">
+      <div class="vrow"><span class="vt">1 quarto · 34,51 m²<em>Torre A</em></span>
+        <span class="vp">R$ 376.262,63<small>a R$ 400.505,05</small></span></div>
+      <div class="vrow"><span class="vt">1 quarto · 46,94 m²<em>Torre A</em></span>
+        <span class="vp">R$ 386.363,64</span></div>
+      <div class="vrow"><span class="vt">1 quarto · 69,88 m²<em>Torre A, com área externa</em></span>
+        <span class="vp">R$ 531.313,13</span></div>
+      <div class="vrow"><span class="vt">2 quartos · 47,74 a 52,32 m²<em>Torre A</em></span>
+        <span class="vp">R$ 489.898,99<small>a R$ 544.949,49</small></span></div>
+      <div class="vrow"><span class="vt">2 quartos · 39,82 m²<em>Torre B</em></span>
+        <span class="vp">R$ 336.850,09</span></div>
+      <div class="vrow"><span class="vt">Studio · 27 m²<em>não consta na tabela de 28/12</em></span>
+        <span class="vp cons">sob consulta</span></div>
+    </div>
+    <p class="fine">Valores da tabela da EBM de 28/12/2026, por unidade, sujeitos a alteração sem aviso e à disponibilidade. Condições de pagamento (ato e sinal) sob consulta. Confirme o valor atual no WhatsApp antes de fechar.</p>
   </section>
 
   <footer>
