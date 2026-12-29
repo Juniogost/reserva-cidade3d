@@ -272,6 +272,8 @@ addEventListener('resize', ()=>{
   if (!userMoved) frame();
 });
 
+setTimeout(()=>{ if(!playing && t < 0) play(); }, 900);
+
 window.__cam = cam; window.__ctr = ctr; window.__scene = scene; window.__play = play;
 window.__setT = (v)=>{ buildings.visible = true; playing = false; repBtn.disabled = false; applyTime(v); renderer.render(scene, cam); };
 window.__ready = true;
