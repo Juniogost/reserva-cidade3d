@@ -311,6 +311,10 @@ const lampGeo = new THREE.BufferGeometry();
 lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
 const lampMat = new THREE.PointsMaterial({size:15, map:glowTexture(), color:0xffcf8a,
   transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true, fog:false});
+// limite do tamanho do ponto quando a camera chega perto: sem bolas gigantes
+lampMat.onBeforeCompile = (sh)=>{
+  sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n  gl_PointSize = min(gl_PointSize, 46.0);');
+};
 const lamps = new THREE.Points(lampGeo, lampMat);
 lamps.visible = false;
 scene.add(lamps);
@@ -514,6 +518,7 @@ recBtn.addEventListener('click', ()=>{
 
 function loop(){
   requestAnimationFrame(loop);
+  if (window.__pauseLoop) return;
   const now = performance.now()/1000;
   const dt = Math.min(now - last, 0.2); last = now;
   if (playing){
@@ -537,6 +542,21 @@ addEventListener('resize', ()=>{
 window.__cam = cam; window.__ctr = ctr; window.__scene = scene; window.__play = play;
 window.__startTour = startTour; window.__stopTour = stopTour; window.__canRecord = canRecord;
 window.__tourInfo = ()=>({on:tourOn, t:tourT, cap:capEl.textContent, rec:!!rec, dl:!!dlEl});
+window.__tourFrame = (tt)=>{
+  if (!buildings.visible || t < TOTAL - 0.01){ buildings.visible = true; playing = false; applyTime(TOTAL); repBtn.disabled = false; }
+  tourT = tt;
+  const u = uAt(tt);
+  cam.near = 3; cam.updateProjectionMatrix();
+  cam.position.copy(posCurve.getPoint(u));
+  cam.lookAt(lookCurve.getPoint(u));
+  let i = 0; while (i < nSeg-1 && tt > keys[i+1].t) i++;
+  document.body.classList.add('tour');
+  capEl.style.transition = 'none'; capEl.style.opacity = '1';
+  capEl.textContent = keys[i].n; capEl.classList.add('on');
+  renderer.render(scene, cam);
+  return keys[i].n;
+};
+window.__tourEnd = ()=>{ document.body.classList.remove('tour'); capEl.classList.remove('on'); capEl.style.transition=''; capEl.style.opacity=''; cam.near = NEAR_SAVE; cam.updateProjectionMatrix(); };
 window.__setT = (v)=>{ buildings.visible = true; playing = false; repBtn.disabled = false; applyTime(v); renderer.render(scene, cam); };
 window.__ready = true;
 </script>
