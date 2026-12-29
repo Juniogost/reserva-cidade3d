@@ -17,7 +17,7 @@
   .num small{display:block;font-size:12px;font-weight:600;color:#33424d;margin-top:4px}
   .split{margin-top:8px;font-size:12px;line-height:1.45;color:#4a5a66}
   .hint{margin-top:9px;font-size:11.5px;color:#6b7a85}
-  .bar{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;display:flex;gap:10px;
+  .bar{position:absolute;left:50%;transform:translateX(-50%);bottom:22px;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:94vw;
     background:rgba(255,255,255,.94);padding:8px;border-radius:16px;box-shadow:0 8px 26px rgba(20,40,60,.22)}
   .bar button{border:0;border-radius:11px;padding:12px 20px;font-size:15px;font-weight:700;cursor:pointer;
     font-family:inherit;background:#126b5c;color:#fff;transition:transform .12s,opacity .2s}
@@ -29,6 +29,17 @@
   .cred{position:absolute;right:14px;bottom:12px;background:rgba(255,255,255,.88);border-radius:10px;
     padding:7px 10px;font-size:11px;color:#3d4a54;box-shadow:0 4px 14px rgba(20,40,60,.14)}
   .cred a{color:#126b5c;text-decoration:none}
+  body.night{background:#070d1a}
+  body.night .card{background:rgba(16,24,38,.92);color:#eaf1fa;box-shadow:0 6px 22px rgba(0,0,0,.5)}
+  body.night .card h1 span{color:#9fb2c8}
+  body.night .num{color:#4fd3b4}
+  body.night .num small{color:#c7d5e6}
+  body.night .split{color:#b3c2d6}
+  body.night .hint{color:#8fa1b8}
+  body.night .bar{background:rgba(16,24,38,.92);box-shadow:0 8px 26px rgba(0,0,0,.5)}
+  body.night .bar button.ghost{background:#243044;color:#dce6f4}
+  body.night .cred{background:rgba(16,24,38,.9);color:#c7d5e6}
+  body.night .cred a{color:#4fd3b4}
   @media (max-width:520px){
     .card{top:8px;left:8px;padding:10px 12px;max-width:66vw;border-radius:12px}
     .card h1{font-size:14px}
@@ -39,7 +50,7 @@
     .hint{display:none}
     .cred{font-size:10px;right:8px;bottom:8px;padding:5px 8px}
     .bar{bottom:44px;padding:6px;gap:8px}
-    .bar button{padding:11px 15px;font-size:14px}
+    .bar button{padding:10px 12px;font-size:13px}
   }
 </style>
 </head>
@@ -54,6 +65,7 @@
 <div class="bar">
   <button id="play" class="cta">▶ Construir a cidade</button>
   <button id="rep" class="ghost" disabled>↻ Repetir</button>
+  <button id="night" class="ghost">☾ Noite</button>
 </div>
 <div class="cred">Dados do mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) · 29/12/2026</div>
 
@@ -100,7 +112,8 @@ function frame(){
 }
 frame();
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xe8e2cf, 1.0));
+const hemi = new THREE.HemisphereLight(0xffffff, 0xe8e2cf, 1.0);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff6e6, 1.45);
 sun.position.set(-900, 1700, 1200);
 scene.add(sun);
@@ -210,23 +223,96 @@ merged.setAttribute('aDelay', new THREE.BufferAttribute(aD, 1));
 geos.forEach(g=>g.dispose());
 
 const bmat = new THREE.MeshLambertMaterial({vertexColors:true});
-const uT = {value:-1}, uRise = {value:RISE};
+const uT = {value:-1}, uRise = {value:RISE}, uNight = {value:0};
 bmat.onBeforeCompile = (sh)=>{
   sh.uniforms.uT = uT;
   sh.uniforms.uRise = uRise;
-  sh.vertexShader = 'attribute float aDelay;\nvarying float vE;\nuniform float uT;\nuniform float uRise;\n' +
+  sh.uniforms.uNight = uNight;
+  sh.vertexShader = 'attribute float aDelay;\nvarying float vE;\nvarying vec3 vW;\nvarying vec3 vN;\nuniform float uT;\nuniform float uRise;\n' +
     sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float t = clamp((uT - aDelay)/uRise, 0.0, 1.0);
       float e = 1.0 - pow(1.0 - t, 3.0);
       e *= 1.0 + 0.05*sin(3.14159*t)*(1.0 - t);
       vE = e;
-      transformed.y *= e;`);
-  sh.fragmentShader = 'varying float vE;\n' +
+      transformed.y *= e;
+      vW = (modelMatrix * vec4(transformed, 1.0)).xyz;
+      vN = normal;`);
+  sh.fragmentShader = 'varying float vE;\nvarying vec3 vW;\nvarying vec3 vN;\nuniform float uNight;\n' +
     sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vE < 0.02) discard;');
+  // janelas acesas: so nas paredes (nao no telhado), com alguns predios apagados
+  sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `
+    if (uNight > 0.5 && abs(vN.y) < 0.6 && vW.y > 1.0) {
+      float horiz = (abs(vN.x) > abs(vN.z)) ? vW.z : vW.x;
+      vec2 f = fract(vec2(horiz * 0.33, vW.y * 0.40));
+      float win = step(0.40, f.x) * step(0.45, f.y) * step(f.y, 0.88);
+      float hb = fract(sin(dot(floor(vW.xz * 0.06), vec2(12.9898, 78.233))) * 43758.5453);
+      float lit = step(0.42, hb);
+      gl_FragColor.rgb += vec3(1.0, 0.80, 0.44) * (win * lit * 1.0);
+    }
+    #include <fog_fragment>`);
 };
 const buildings = new THREE.Mesh(merged, bmat);
 buildings.visible = false;
 scene.add(buildings);
+
+// ---------- luzes da cidade (noite)
+const lampPos = [];
+for (const r of D.roads){
+  const pts = r.slice(1);
+  for (let i=0;i+3<pts.length;i+=2){
+    const x1=pts[i]*S, z1=-pts[i+1]*S, x2=pts[i+2]*S, z2=-pts[i+3]*S;
+    const len = Math.hypot(x2-x1, z2-z1);
+    if (len < 10) continue;
+    const n = Math.max(1, Math.round(len/46));
+    for (let k=0;k<n;k++){
+      const u = (k+0.5)/n;
+      lampPos.push(x1+(x2-x1)*u, 7.5, z1+(z2-z1)*u);
+    }
+  }
+}
+function glowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32,32,0,32,32,32);
+  grd.addColorStop(0,'rgba(255,232,176,1)');
+  grd.addColorStop(0.32,'rgba(255,196,110,0.55)');
+  grd.addColorStop(1,'rgba(255,170,70,0)');
+  g.fillStyle = grd; g.fillRect(0,0,64,64);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const lampGeo = new THREE.BufferGeometry();
+lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampPos, 3));
+const lampMat = new THREE.PointsMaterial({size:20, map:glowTexture(), color:0xffcf8a,
+  transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, sizeAttenuation:true, fog:false});
+const lamps = new THREE.Points(lampGeo, lampMat);
+lamps.visible = false;
+scene.add(lamps);
+
+// ---------- dia / noite
+const DAY = {bg:0xc4e3f7, fog:0xcfe6f5, fogN:2000, fogF:8000, ground:0xf1ecdc, road:0xb3ada0,
+  green:0x8fc46a, water:0x7fb8e2, hemiSky:0xffffff, hemiGnd:0xe8e2cf, hemiInt:1.0, sunCol:0xfff6e6, sunInt:1.45};
+const NIGHT = {bg:0x070d1a, fog:0x0e1728, fogN:1200, fogF:6500, ground:0x1e2430, road:0x2a3140,
+  green:0x16301f, water:0x0f2237, hemiSky:0x35507e, hemiGnd:0x0a0f17, hemiInt:0.42, sunCol:0x8ba6d8, sunInt:0.22};
+let night = false;
+const nightBtn = document.getElementById('night');
+function setNight(on){
+  night = on;
+  const P = on ? NIGHT : DAY;
+  scene.background.setHex(P.bg);
+  scene.fog.color.setHex(P.fog); scene.fog.near = P.fogN; scene.fog.far = P.fogF;
+  ground.material.color.setHex(P.ground);
+  roadMat.color.setHex(P.road);
+  if (green) green.material.color.setHex(P.green);
+  if (water) water.material.color.setHex(P.water);
+  hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGnd); hemi.intensity = P.hemiInt;
+  sun.color.setHex(P.sunCol); sun.intensity = P.sunInt;
+  uNight.value = on ? 1 : 0;
+  document.body.classList.toggle('night', on);
+  lamps.visible = on;
+  nightBtn.textContent = on ? '☀ Dia' : '☾ Noite';
+}
+nightBtn.addEventListener('click', ()=> setNight(!night));
 
 // ---------- controles da construção
 const cntEl = document.getElementById('cnt');
