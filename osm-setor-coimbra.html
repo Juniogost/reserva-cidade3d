@@ -338,7 +338,10 @@ bmat.onBeforeCompile = (sh)=>{
     }
     if (abs(vN.y) > 0.5) {
       float hb2 = fract(sin(dot(floor(vW.xz * 0.35), vec2(12.9898, 78.233))) * 43758.5453);
-      gl_FragColor.rgb *= (0.965 + 0.035 * hb2);
+      float tx = abs(fract(vW.x * 1.35) - 0.5);
+      float tz = abs(fract(vW.z * 1.35) - 0.5);
+      float groove = smoothstep(0.02, 0.30, min(tx, tz));
+      gl_FragColor.rgb *= (0.955 + 0.045 * hb2) * (0.94 + 0.06 * groove);
     }
     if (uNight > 0.5 && abs(vN.y) < 0.6 && vW.y > 1.0) {
       float horiz = (abs(vN.x) > abs(vN.z)) ? vW.z : vW.x;
@@ -413,6 +416,18 @@ function setNight(on){
   uNight.value = on ? 1 : 0;
   document.body.classList.toggle('night', on);
   lamps.visible = on;
+  if (window.__towers){
+    const T = window.__towers;
+    T.tA.material.emissiveIntensity = on ? 1.0 : 0;
+    T.tB.material.emissiveIntensity = on ? 1.0 : 0;
+    T.tA.material.color.setHex(on ? 0x666f7d : 0xfdfcf9);
+    T.tB.material.color.setHex(on ? 0x666f7d : 0xf7f6f1);
+    T.tA.material.envMapIntensity = on ? 0.05 : 0.30;
+    T.tB.material.envMapIntensity = on ? 0.05 : 0.30;
+    T.podium.material.envMapIntensity = on ? 0.30 : 1.35;
+    T.corA.material.color.setHex(on ? 0x3a414c : 0xc8ccd1);
+    T.corB.material.color.setHex(on ? 0x3a414c : 0xc8ccd1);
+  }
   nightBtn.textContent = on ? '☀ Dia' : '☾ Noite';
 }
 nightBtn.addEventListener('click', ()=> setNight(!night));
@@ -640,20 +655,75 @@ function facadeTex(base, glass, lit){
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   return tex;
 }
-const texA=facadeTex('#f2f0ea','#a8bacb'), texB=facadeTex('#eeeee8','#a2b4c6');
+function facadeLit(){
+  const c=document.createElement('canvas'); c.width=256; c.height=512;
+  const g=c.getContext('2d');
+  g.fillStyle='#000'; g.fillRect(0,0,256,512);
+  const cols=14, rows=22;
+  for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
+    const h=(r*37+k*17)%13;
+    if (h>5) continue;
+    const x=6+k*(244/cols), y=8+r*(496/rows);
+    g.fillStyle = h<2 ? '#ffd79a' : (h<4 ? '#e8b571' : '#8f7a58');
+    g.fillRect(x, y, 244/cols-7, 496/rows-8);
+  }
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  return tex;
+}
+const texA=facadeTex('#ecebe6','#7f93a8'), texB=facadeTex('#e9e8e3','#7a8ea3');
+const litA=facadeLit(), litB=facadeLit();
 texA.repeat.set(1,1); texB.repeat.set(1,1);
 const towerGroup=new THREE.Group();
 const P0=PROPS[0];
 towerGroup.position.set(P0.x, 0, P0.z);
 towerGroup.rotation.y = -0.35;
-function towerBox(w,h,d,tex,color){
+function envCube(){
+  const faces=[];
+  for(let i=0;i<6;i++){
+    const c=document.createElement('canvas'); c.width=c.height=64;
+    const g=c.getContext('2d');
+    const gr=g.createLinearGradient(0,0,0,64);
+    gr.addColorStop(0,'#cfe3f5'); gr.addColorStop(0.5,'#eef2f4'); gr.addColorStop(1,'#cdc4b2');
+    g.fillStyle=gr; g.fillRect(0,0,64,64);
+    faces.push(c);
+  }
+  const t=new THREE.CubeTexture(faces); t.needsUpdate=true;
+  if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const envTex = envCube();
+scene.environment = envTex;
+
+function towerBox(w,h,d,tex,color,lit){
   const g=new THREE.BoxGeometry(w,h,d); g.translate(0,h/2,0);
-  const m=new THREE.MeshStandardMaterial({map:tex, color:color, roughness:0.88, metalness:0.0});
+  const m=new THREE.MeshStandardMaterial({map:tex, color:color, roughness:0.72, metalness:0.10,
+    envMap:envTex, envMapIntensity:0.30,
+    emissiveMap:lit, emissive:0xffffff, emissiveIntensity:0});
   return new THREE.Mesh(g,m);
 }
 const podium=new THREE.Mesh(new THREE.BoxGeometry(50,6,24),
-  new THREE.MeshStandardMaterial({color:0x4c545f, roughness:0.45, metalness:0.25}));
-podium.position.y=3; towerGroup.add(podium);
+  new THREE.MeshStandardMaterial({color:0x4c545f, roughness:0.16, metalness:0.65, envMap:envTex, envMapIntensity:1.35}));
+podium.position.y=3; podium.castShadow=true; towerGroup.add(podium);
+// sombra real das torres (mapa de sombra: atualiza so enquanto as torres sobem)
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.bias = -0.0006;
+sun.shadow.normalBias = 0.7;
+{
+  const sc = sun.shadow.camera;
+  sc.left=-230; sc.right=230; sc.top=230; sc.bottom=-230; sc.near=900; sc.far=2500;
+  sc.updateProjectionMatrix();
+}
+sun.target.position.set(P0.x, 0, P0.z);
+scene.add(sun.target);
+ground.receiveShadow = true;
+if (roads) roads.receiveShadow = true;
+let sombraSuja = true;
+function pedeSombra(){ sombraSuja = true; }
 // sombra de contato suave embaixo das torres
 (function(){
   const c=document.createElement('canvas'); c.width=c.height=128;
@@ -664,14 +734,15 @@ podium.position.y=3; towerGroup.add(podium);
   const t=new THREE.CanvasTexture(c);
   const pl=new THREE.Mesh(new THREE.PlaneGeometry(96,60),
     new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false}));
-  pl.rotation.x=-Math.PI/2; pl.position.y=0.6; towerGroup.add(pl);
+  pl.rotation.x=-Math.PI/2; pl.position.y=1.35; towerGroup.add(pl);
 })();
-const tA=towerBox(15,68,20,texA,0xfdfcf9); tA.position.x=-13.5; towerGroup.add(tA);
-const tB=towerBox(15,62,20,texB,0xf7f6f1); tB.position.x= 13.5; towerGroup.add(tB);
+const tA=towerBox(15,68,20,texA,0xfdfcf9,litA); tA.position.x=-13.5; tA.castShadow=true; towerGroup.add(tA);
+const tB=towerBox(15,62,20,texB,0xf7f6f1,litB); tB.position.x= 13.5; tB.castShadow=true; towerGroup.add(tB);
 const corA=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshStandardMaterial({color:0xc8ccd1, roughness:0.7}));
-corA.position.set(-13.5,68.5,0); towerGroup.add(corA);
+corA.position.set(-13.5,68.5,0); corA.castShadow=true; towerGroup.add(corA);
 const corB=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshStandardMaterial({color:0xc8ccd1, roughness:0.7}));
-corB.position.set(13.5,62.5,0); towerGroup.add(corB);
+corB.position.set(13.5,62.5,0); corB.castShadow=true; towerGroup.add(corB);
+window.__towers = {tA, tB, podium, corA, corB};
 tA.userData.unit={torre:'Torre A', tip:'1 quarto', area:'34,51 m²', de:'R$ 376.262,63', ate:'R$ 400.505,05'};
 tB.userData.unit={torre:'Torre B', tip:'2 quartos', area:'39,82 m²', de:'R$ 336.850,09', ate:''};
 towerGroup.visible=false; scene.add(towerGroup);
@@ -800,6 +871,7 @@ window.__openProp = ()=>{ if(PROPS[0]) openProp(PROPS[0]); };
 function loop(){
   requestAnimationFrame(loop);
   if (window.__pauseLoop) return;
+  if (sombraSuja){ renderer.shadowMap.needsUpdate = true; sombraSuja = false; }
   const now = performance.now()/1000;
   const dt = Math.min(now - last, 0.2); last = now;
   if (playing){
@@ -811,6 +883,7 @@ function loop(){
     towerGroup.visible = true;
     const tt=Math.max(0,Math.min(1,(uT.value - TOTAL*0.08)/(TOTAL*0.47)));
     const e=1-Math.pow(1-tt,3);
+    if (Math.abs(tA.scale.y - Math.max(0.001,e)) > 0.0005) pedeSombra();
     tA.scale.y=Math.max(0.001,e);
     tB.scale.y=Math.max(0.001,e*0.94);
   }
