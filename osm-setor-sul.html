@@ -24,6 +24,8 @@
   .bar button:active{transform:scale(.97)}
   .bar button.ghost{background:#e7ece9;color:#1d3b34}
   .bar button[disabled]{opacity:.45;cursor:default}
+  .bar button.cta{animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(18,107,92,.55)}50%{box-shadow:0 0 0 9px rgba(18,107,92,0)}}
   .cred{position:absolute;right:14px;bottom:12px;background:rgba(255,255,255,.88);border-radius:10px;
     padding:7px 10px;font-size:11px;color:#3d4a54;box-shadow:0 4px 14px rgba(20,40,60,.14)}
   .cred a{color:#126b5c;text-decoration:none}
@@ -47,10 +49,10 @@
   <h1>Setor Sul <span>Goiânia — GO</span></h1>
   <div class="num"><span id="cnt">0</span><small>prédios montados</small></div>
   <div class="split">74 com altura que já vem no mapa<br>593 com altura estimada pelo tipo de prédio</div>
-  <div class="hint">Arraste para girar · roda do mouse (ou dois dedos) para o zoom</div>
+  <div class="hint" id="hint">Toque em ▶ Construir a cidade para ver os prédios subindo · arraste para girar · dois dedos para o zoom</div>
 </div>
 <div class="bar">
-  <button id="play">▶ Construir</button>
+  <button id="play" class="cta">▶ Construir a cidade</button>
   <button id="rep" class="ghost" disabled>↻ Repetir</button>
 </div>
 <div class="cred">Dados do mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (ODbL) · 29/12/2026</div>
@@ -75,7 +77,7 @@ scene.fog = new THREE.Fog(0xcfe6f5, 2000, 8000);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 1, 40000);
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(innerWidth, innerHeight);
 app.appendChild(renderer.domElement);
 
@@ -162,7 +164,7 @@ if (rg.length){
 
 // ---------- prédios + animação de construção
 const RISE = 2.4;        // segundos que cada prédio leva para subir
-const START = 2.8;       // as ruas aparecem antes
+const START = 1.6;       // as ruas já estão na tela; pausa curta antes dos prédios
 const TOTAL = 18.0;      // duração total
 const maxH = D.bld.reduce((a,b)=>Math.max(a, b[0]*S), 1);
 
@@ -236,13 +238,16 @@ let t = -1, playing = false, last = performance.now()/1000;
 function applyTime(tt){
   t = tt;
   uT.value = t;
-  if (roads) roadMat.opacity = Math.max(0, Math.min(1, t/2.6));
+  if (roads) roadMat.opacity = 1;
   let c = 0;
   while (c < sorted.length && sorted[c] <= t) c++;
   cntEl.textContent = c;
   return c;
 }
 function play(){
+  playBtn.classList.remove('cta');
+  const hintEl = document.getElementById('hint');
+  if (hintEl) hintEl.textContent = 'Arraste para girar · roda do mouse (ou dois dedos) para o zoom';
   buildings.visible = true;
   playing = true;
   last = performance.now()/1000;
@@ -271,8 +276,6 @@ addEventListener('resize', ()=>{
   renderer.setSize(innerWidth, innerHeight);
   if (!userMoved) frame();
 });
-
-setTimeout(()=>{ if(!playing && t < 0) play(); }, 900);
 
 window.__cam = cam; window.__ctr = ctr; window.__scene = scene; window.__play = play;
 window.__setT = (v)=>{ buildings.visible = true; playing = false; repBtn.disabled = false; applyTime(v); renderer.render(scene, cam); };
