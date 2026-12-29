@@ -741,15 +741,31 @@ renderer.domElement.addEventListener('pointerup', (ev)=>{
 });
 let chipsAtual='all';
 const chips=document.getElementById('chips');
+const STUDIO_UNIT={torre:'Torre A', tip:'Studio', area:'27 m²', de:'sob consulta', ate:''};
+function applyTip(t){
+  chipsAtual=t;
+  const gold=new THREE.Color(0xffd21e), off=new THREE.Color(0x000000);
+  if (towerGroup.visible){
+    tA.material.emissive.copy(t==='1q'?gold:off);
+    tB.material.emissive.copy(t==='2q'?gold:off);
+    podium.material.emissive.copy(t==='studio'?gold:off);
+  }
+  ucard.classList.remove('on'); pcard.classList.remove('on');
+  if (t==='1q') setTimeout(()=>openUnit(tA.userData.unit, tA), 60);
+  if (t==='2q') setTimeout(()=>openUnit(tB.userData.unit, tB), 60);
+  if (t==='studio') setTimeout(()=>openUnit(STUDIO_UNIT, podium), 60);
+  if (t==='all'){
+    const P0=PROPS[0];
+    fly={t:0, from:{pos:cam.position.clone(), tgt:ctr.target.clone()},
+         to:{pos:new THREE.Vector3(P0.x+150, 120, P0.z+190), tgt:new THREE.Vector3(P0.x, 30, P0.z)}};
+  }
+}
 chips.addEventListener('click', (ev)=>{
   const b=ev.target.closest('button'); if(!b) return;
   [...chips.querySelectorAll('button')].forEach(x=>x.classList.toggle('on', x===b));
-  const t=b.dataset.t; chipsAtual=t;
-  for (const p of PROPS){
-    const on = (t==='all') || p.tags.includes(t);
-    p.box.visible=on; p.label.visible=on;
-  }
+  applyTip(b.dataset.t);
 });
+window.__applyTip = applyTip;
 window.__openProp = ()=>{ if(PROPS[0]) openProp(PROPS[0]); };
 
 function loop(){
