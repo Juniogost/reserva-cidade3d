@@ -166,11 +166,14 @@ window.DATA = D;
 
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xc4e3f7);
-scene.fog = new THREE.Fog(0xcfe6f5, 2000, 8000);
+scene.background = new THREE.Color(0x9fc4e4);
+scene.fog = new THREE.Fog(0xc3d9ea, 1600, 7200);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 20, 22000);
 const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.06;
+if ('outputColorSpace' in renderer) renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 app.appendChild(renderer.domElement);
@@ -194,10 +197,14 @@ function frame(){
 }
 frame();
 
-const hemi = new THREE.HemisphereLight(0xffffff, 0xe8e2cf, 1.0);
+const hemi = new THREE.HemisphereLight(0xdfefff, 0xd8cbb0, 0.72);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff6e6, 1.45);
-sun.position.set(-900, 1700, 1200);
+const sun = new THREE.DirectionalLight(0xfff0d6, 2.05);
+sun.position.set(-760, 1180, 980);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xbfd6ef, 0.35);
+fill.position.set(900, 600, -700);
+scene.add(fill);
 scene.add(sun);
 
 // ---------- chão
@@ -323,6 +330,16 @@ bmat.onBeforeCompile = (sh)=>{
     sh.fragmentShader.replace('void main() {', 'void main() {\n  if (vE < 0.02) discard;');
   // janelas acesas: so nas paredes (nao no telhado), com alguns predios apagados
   sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `
+    if (abs(vN.y) < 0.6 && vW.y > 1.0) {
+      float hz = (abs(vN.x) > abs(vN.z)) ? vW.z : vW.x;
+      vec2 ff = fract(vec2(hz * 0.33, vW.y * 0.40));
+      float wday = step(0.42, ff.x) * step(0.50, ff.y) * step(ff.y, 0.86);
+      gl_FragColor.rgb *= (1.0 - 0.18 * wday * (1.0 - uNight));
+    }
+    if (abs(vN.y) > 0.5) {
+      float hb2 = fract(sin(dot(floor(vW.xz * 0.35), vec2(12.9898, 78.233))) * 43758.5453);
+      gl_FragColor.rgb *= (0.965 + 0.035 * hb2);
+    }
     if (uNight > 0.5 && abs(vN.y) < 0.6 && vW.y > 1.0) {
       float horiz = (abs(vN.x) > abs(vN.z)) ? vW.z : vW.x;
       vec2 f = fract(vec2(horiz * 0.33, vW.y * 0.40));
@@ -376,7 +393,7 @@ lamps.visible = false;
 scene.add(lamps);
 
 // ---------- dia / noite
-const DAY = {bg:0xc4e3f7, fog:0xcfe6f5, fogN:2000, fogF:8000, ground:0xf1ecdc, road:0xb3ada0,
+const DAY = {bg:0x9fc4e4, fog:0xc3d9ea, fogN:1600, fogF:7200, ground:0xe4dcc6, road:0xa39c8e,
   green:0x8fc46a, water:0x7fb8e2, hemiSky:0xffffff, hemiGnd:0xe8e2cf, hemiInt:1.0, sunCol:0xfff6e6, sunInt:1.45};
 const NIGHT = {bg:0x0a1222, fog:0x121d30, fogN:1400, fogF:7000, ground:0x2b3444, road:0x3a4354,
   green:0x1d3a28, water:0x142a42, hemiSky:0x5a78ad, hemiGnd:0x1a2130, hemiInt:0.95, sunCol:0x9fb8e6, sunInt:0.38};
@@ -612,10 +629,10 @@ function facadeTex(base, glass, lit){
   const c=document.createElement('canvas'); c.width=256; c.height=512;
   const g=c.getContext('2d');
   g.fillStyle=base; g.fillRect(0,0,256,512);
-  const cols=9, rows=22;
+  const cols=14, rows=22;
   for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){
     const x=6+k*(244/cols), y=8+r*(496/rows);
-    g.fillStyle = (k%4===1) ? '#33414f' : glass;
+    g.fillStyle = (k%5===1) ? '#5b6b7a' : glass;
     g.fillRect(x, y, 244/cols-7, 496/rows-8);
   }
   g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,6,512); g.fillRect(250,0,6,512);
@@ -623,25 +640,37 @@ function facadeTex(base, glass, lit){
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   return tex;
 }
-const texA=facadeTex('#e9e7e1','#8fa2b4'), texB=facadeTex('#e4e2dc','#869aad');
-texA.repeat.set(2,1); texB.repeat.set(2,1);
+const texA=facadeTex('#f2f0ea','#a8bacb'), texB=facadeTex('#eeeee8','#a2b4c6');
+texA.repeat.set(1,1); texB.repeat.set(1,1);
 const towerGroup=new THREE.Group();
 const P0=PROPS[0];
 towerGroup.position.set(P0.x, 0, P0.z);
 towerGroup.rotation.y = -0.35;
 function towerBox(w,h,d,tex,color){
   const g=new THREE.BoxGeometry(w,h,d); g.translate(0,h/2,0);
-  const m=new THREE.MeshLambertMaterial({map:tex, color:color});
+  const m=new THREE.MeshStandardMaterial({map:tex, color:color, roughness:0.88, metalness:0.0});
   return new THREE.Mesh(g,m);
 }
 const podium=new THREE.Mesh(new THREE.BoxGeometry(50,6,24),
-  new THREE.MeshLambertMaterial({color:0x39414b}));
+  new THREE.MeshStandardMaterial({color:0x4c545f, roughness:0.45, metalness:0.25}));
 podium.position.y=3; towerGroup.add(podium);
-const tA=towerBox(15,68,20,texA,0xffffff); tA.position.x=-13.5; towerGroup.add(tA);
-const tB=towerBox(15,62,20,texB,0xf2f0ea); tB.position.x= 13.5; towerGroup.add(tB);
-const corA=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshLambertMaterial({color:0xc3c8cd}));
+// sombra de contato suave embaixo das torres
+(function(){
+  const c=document.createElement('canvas'); c.width=c.height=128;
+  const g=c.getContext('2d');
+  const rg=g.createRadialGradient(64,64,6,64,64,62);
+  rg.addColorStop(0,'rgba(0,0,0,0.42)'); rg.addColorStop(1,'rgba(0,0,0,0)');
+  g.fillStyle=rg; g.fillRect(0,0,128,128);
+  const t=new THREE.CanvasTexture(c);
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(96,60),
+    new THREE.MeshBasicMaterial({map:t, transparent:true, depthWrite:false}));
+  pl.rotation.x=-Math.PI/2; pl.position.y=0.6; towerGroup.add(pl);
+})();
+const tA=towerBox(15,68,20,texA,0xfdfcf9); tA.position.x=-13.5; towerGroup.add(tA);
+const tB=towerBox(15,62,20,texB,0xf7f6f1); tB.position.x= 13.5; towerGroup.add(tB);
+const corA=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshStandardMaterial({color:0xc8ccd1, roughness:0.7}));
 corA.position.set(-13.5,68.5,0); towerGroup.add(corA);
-const corB=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshLambertMaterial({color:0xc3c8cd}));
+const corB=new THREE.Mesh(new THREE.BoxGeometry(13,1.1,17), new THREE.MeshStandardMaterial({color:0xc8ccd1, roughness:0.7}));
 corB.position.set(13.5,62.5,0); towerGroup.add(corB);
 tA.userData.unit={torre:'Torre A', tip:'1 quarto', area:'34,51 m²', de:'R$ 376.262,63', ate:'R$ 400.505,05'};
 tB.userData.unit={torre:'Torre B', tip:'2 quartos', area:'39,82 m²', de:'R$ 336.850,09', ate:''};
