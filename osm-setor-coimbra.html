@@ -179,6 +179,16 @@ const skyDay = skyTexture('#6ea6d8','#a9cbe6','#d8e6ee');
 const skyNight = skyTexture('#050a16','#0b1526','#16233a');
 scene.background = skyDay;
 scene.fog = new THREE.Fog(0xc3d9ea, 1600, 7200);
+// ceu em domo: dois hemisferios (dia e noite) para poder misturar no video
+function skyDome(tex, order){
+  const m = new THREE.MeshBasicMaterial({map:tex, side:THREE.BackSide, depthWrite:false, fog:false});
+  m.transparent = true;
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(9000, 24, 16), m);
+  mesh.renderOrder = order;
+  return mesh;
+}
+const dayDome = skyDome(skyDay, -3); scene.add(dayDome);
+const nightDome = skyDome(skyNight, -2); nightDome.material.opacity = 0; scene.add(nightDome);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 20, 22000);
 const renderer = new THREE.WebGLRenderer({antialias:true, logarithmicDepthBuffer:true});
@@ -418,34 +428,49 @@ const NIGHT = {bg:0x0a1222, fog:0x121d30, fogN:1400, fogF:7000, ground:0x2b3444,
   green:0x1d3a28, water:0x142a42, hemiSky:0x5a78ad, hemiGnd:0x1a2130, hemiInt:0.95, sunCol:0x9fb8e6, sunInt:0.38};
 let night = false;
 const nightBtn = document.getElementById('night');
-function setNight(on){
-  night = on;
-  const P = on ? NIGHT : DAY;
-  scene.background = on ? skyNight : skyDay;
-  scene.fog.color.setHex(P.fog); scene.fog.near = P.fogN; scene.fog.far = P.fogF;
-  ground.material.color.setHex(P.ground);
-  roadMat.color.setHex(P.road);
-  if (green) green.material.color.setHex(P.green);
-  if (water) water.material.color.setHex(P.water);
-  hemi.color.setHex(P.hemiSky); hemi.groundColor.setHex(P.hemiGnd); hemi.intensity = P.hemiInt;
-  sun.color.setHex(P.sunCol); sun.intensity = P.sunInt;
-  uNight.value = on ? 1 : 0;
-  document.body.classList.toggle('night', on);
-  lamps.visible = on;
+const _cA = new THREE.Color(), _cB = new THREE.Color();
+function mixTo(target, a, b, x){ _cA.setHex(a); _cB.setHex(b); target.copy(_cA).lerp(_cB, x); }
+let nightMix = 0;
+function setNightMix(x){
+  x = Math.max(0, Math.min(1, x));
+  nightMix = x;
+  night = x > 0.5;
+  scene.background = null;
+  dayDome.material.opacity = 1;
+  dayDome.visible = x < 0.999;
+  nightDome.material.opacity = x;
+  nightDome.visible = x > 0.001;
+  mixTo(scene.fog.color, DAY.fog, NIGHT.fog, x);
+  scene.fog.near = DAY.fogN + (NIGHT.fogN - DAY.fogN)*x;
+  scene.fog.far  = DAY.fogF + (NIGHT.fogF - DAY.fogF)*x;
+  mixTo(ground.material.color, DAY.ground, NIGHT.ground, x);
+  mixTo(roadMat.color, DAY.road, NIGHT.road, x);
+  if (green) mixTo(green.material.color, DAY.green, NIGHT.green, x);
+  if (water) mixTo(water.material.color, DAY.water, NIGHT.water, x);
+  mixTo(hemi.color, DAY.hemiSky, NIGHT.hemiSky, x);
+  mixTo(hemi.groundColor, DAY.hemiGnd, NIGHT.hemiGnd, x);
+  hemi.intensity = DAY.hemiInt + (NIGHT.hemiInt - DAY.hemiInt)*x;
+  mixTo(sun.color, DAY.sunCol, NIGHT.sunCol, x);
+  sun.intensity = DAY.sunInt + (NIGHT.sunInt - DAY.sunInt)*x;
+  uNight.value = x;
+  lamps.visible = x > 0.02;
+  lampMat.opacity = Math.max(0, Math.min(1, (x - 0.25)/0.75));
+  document.body.classList.toggle('night', x > 0.6);
   if (window.__towers){
     const T = window.__towers;
-    T.tA.material.emissiveIntensity = on ? 1.0 : 0;
-    T.tB.material.emissiveIntensity = on ? 1.0 : 0;
-    T.tA.material.color.setHex(on ? 0x666f7d : 0xfdfcf9);
-    T.tB.material.color.setHex(on ? 0x666f7d : 0xf7f6f1);
-    T.tA.material.envMapIntensity = on ? 0.05 : 0.30;
-    T.tB.material.envMapIntensity = on ? 0.05 : 0.30;
-    T.podium.material.envMapIntensity = on ? 0.30 : 1.35;
-    T.corA.material.color.setHex(on ? 0x3a414c : 0xc8ccd1);
-    T.corB.material.color.setHex(on ? 0x3a414c : 0xc8ccd1);
+    T.tA.material.emissiveIntensity = x;
+    T.tB.material.emissiveIntensity = x;
+    mixTo(T.tA.material.color, 0xfdfcf9, 0x666f7d, x);
+    mixTo(T.tB.material.color, 0xf7f6f1, 0x666f7d, x);
+    T.tA.material.envMapIntensity = 0.30 + (0.05 - 0.30)*x;
+    T.tB.material.envMapIntensity = 0.30 + (0.05 - 0.30)*x;
+    T.podium.material.envMapIntensity = 1.35 + (0.30 - 1.35)*x;
+    mixTo(T.corA.material.color, 0xc8ccd1, 0x3a414c, x);
+    mixTo(T.corB.material.color, 0xc8ccd1, 0x3a414c, x);
   }
-  nightBtn.textContent = on ? '☀ Dia' : '☾ Noite';
+  nightBtn.textContent = night ? '\u2600 Dia' : '\u263e Noite';
 }
+function setNight(on){ setNightMix(on ? 1 : 0); }
 nightBtn.addEventListener('click', ()=> setNight(!night));
 
 // ---------- controles da construção
@@ -548,6 +573,49 @@ function tickTour(dt){
   setCap(i);
 }
 
+// ---------- video espiral: a cidade se monta, a camera gira e o dia vira noite
+const ESP_DUR = 20.0;
+let espOn = false, espT = 0, espA0 = -0.7;
+function startEspiral(){
+  if (tourOn) stopTour();
+  fly = null;
+  buildings.visible = true;
+  playing = false;
+  applyTime(0);
+  repBtn.disabled = false;
+  playBtn.classList.remove('cta');
+  setNightMix(0);
+  espA0 = Math.atan2(cam.position.z - P0.z, cam.position.x - P0.x);
+  if (!isFinite(espA0)) espA0 = -0.7;
+  espOn = true; espT = 0;
+  ctr.enabled = false;
+  cam.near = 3; cam.updateProjectionMatrix();
+  document.body.classList.add('tour');
+  capEl.classList.remove('on'); capEl.textContent = '';
+}
+function endEspiral(){
+  espOn = false;
+  document.body.classList.remove('tour');
+  ctr.enabled = true; userMoved = true;
+  cam.near = NEAR_SAVE; cam.updateProjectionMatrix();
+  ctr.target.set(P0.x, 34, P0.z);
+  ctr.update();
+  if (rec){ try { rec.stop(); } catch(e){} }
+}
+function tickEspiral(dt){
+  espT += dt;
+  const u = Math.min(1, espT/ESP_DUR);
+  applyTime(Math.min(TOTAL, u*ESP_DUR));
+  const a = espA0 + u*Math.PI*2.0;
+  const k = Math.abs(1 - 2*u);                 // 1 nas pontas, 0 no meio
+  const r = 190 + 140*Math.pow(k, 1.2);        // abre -> fecha nas torres -> abre
+  const h = 95 + 105*Math.pow(k, 1.1);         // alto -> rasante -> alto
+  cam.position.set(P0.x + Math.cos(a)*r, h, P0.z + Math.sin(a)*r);
+  cam.lookAt(P0.x, 34, P0.z);
+  setNightMix(Math.max(0, Math.min(1, (u - 0.50)/0.40)));
+  if (u >= 1) endEspiral();
+}
+
 // ---------- gravacao: junta o 3D com a legenda e o credito num video
 function canRecord(){
   return !!(window.MediaRecorder && HTMLCanvasElement.prototype.captureStream && window.Blob && window.URL);
@@ -609,7 +677,7 @@ recBtn.addEventListener('click', ()=>{
     const url = URL.createObjectURL(blob);
     if (dlEl){ URL.revokeObjectURL(dlEl.href); dlEl.remove(); }
     dlEl = document.createElement('a');
-    dlEl.href = url; dlEl.download = 'tour-setor-sul.' + ext;
+    dlEl.href = url; dlEl.download = 'rota-panorama-3d.' + ext;
     dlEl.className = 'dl'; dlEl.textContent = '⬇ Baixar o vídeo do tour (' + ext + ')';
     document.querySelector('.card').appendChild(dlEl);
     rec = null; recBtn.disabled = false; recBtn.textContent = 'Gravar'; recBtn.classList.remove('gravando');
@@ -618,7 +686,7 @@ recBtn.addEventListener('click', ()=>{
   rec.start();
   recLive = true;
   recBtn.disabled = true; recBtn.textContent = 'Gravando…'; recBtn.classList.add('gravando');
-  startTour();
+  startEspiral();
 });
 
 
@@ -902,6 +970,12 @@ function loop(){
     if (Math.abs(tA.scale.y - Math.max(0.001,e)) > 0.0005) pedeSombra();
     tA.scale.y=Math.max(0.001,e);
     tB.scale.y=Math.max(0.001,e*0.94);
+    if (window.__towers){   // coroa acompanha o topo (nao fica flutuando na construcao)
+      const T=window.__towers;
+      T.corA.position.y = 68.5*tA.scale.y;
+      T.corB.position.y = 62.5*tB.scale.y;
+      T.corA.visible = T.corB.visible = e > 0.02;
+    }
   }
   if (poiGroup.visible){
     for (const sp of poiSprites){
@@ -911,6 +985,7 @@ function loop(){
       sp.scale.set(h*sp.userData.ratio, h, 1);
     }
   }
+  if (espOn) tickEspiral(dt);
   if (tourOn) tickTour(dt);
   if (fly){
     fly.t += dt/1.7;
@@ -920,7 +995,7 @@ function loop(){
     cam.lookAt(ctr.target);
     if (k>=1) fly=null;
   }
-  if (!tourOn && !fly) ctr.update();
+  if (!tourOn && !fly && !espOn) ctr.update();
   renderer.render(scene, cam);
   if (recLive) drawRec();
   for (const p of PROPS){
@@ -939,7 +1014,9 @@ addEventListener('resize', ()=>{
 });
 
 window.__cam = cam; window.__ctr = ctr; window.__scene = scene; window.__play = play;
-window.__startTour = startTour; window.__stopTour = stopTour; window.__canRecord = canRecord;
+window.__startTour = startTour; window.__startEspiral = startEspiral; window.__endEspiral = endEspiral;
+window.__espInfo = ()=>({on:espOn, t:espT, mix:nightMix});
+window.__setMix = (v)=>{ setNightMix(v); renderer.render(scene, cam); }; window.__stopTour = stopTour; window.__canRecord = canRecord;
 window.__tourInfo = ()=>({on:tourOn, t:tourT, cap:capEl.textContent, rec:!!rec, dl:!!dlEl});
 window.__tourFrame = (tt)=>{
   if (!buildings.visible || t < TOTAL - 0.01){ buildings.visible = true; playing = false; applyTime(TOTAL); repBtn.disabled = false; }
