@@ -633,6 +633,20 @@ function drawRec(){
   recCtx.fillRect(W - cw - 16*k, H - 22*k, cw + 12*k, 15*k);
   recCtx.fillStyle = '#3d4a54';
   recCtx.fillText(cred, W - 10*k, H - 11*k);
+  // avisos obrigatorios: precisam viajar junto com o video, nao so na pagina
+  recCtx.textAlign = 'left'; recCtx.textBaseline = 'alphabetic';
+  recCtx.font = '500 ' + Math.round(8.5*k) + 'px -apple-system,Helvetica,Arial,sans-serif';
+  const av1 = 'Perspectiva ilustrativa \u00b7 localiza\u00e7\u00e3o a confirmar';
+  const av2 = 'Pre\u00e7o e disponibilidade sujeitos \u00e0 confirma\u00e7\u00e3o';
+  const wA = Math.max(recCtx.measureText(av1).width, recCtx.measureText(av2).width);
+  const bxA = 10*k, byA = H - 30*k - 28*k, bwA = wA + 18*k, bhA = 28*k;
+  recCtx.fillStyle = 'rgba(255,255,255,0.82)';
+  recCtx.beginPath();
+  if (recCtx.roundRect) recCtx.roundRect(bxA, byA, bwA, bhA, 6*k); else recCtx.rect(bxA, byA, bwA, bhA);
+  recCtx.fill();
+  recCtx.fillStyle = '#2c3742';
+  recCtx.fillText(av1, bxA + 9*k, byA + 11.5*k);
+  recCtx.fillText(av2, bxA + 9*k, byA + 22*k);
   // legenda do lugar
   const txt = capEl.textContent || '';
   if (txt){
@@ -656,6 +670,7 @@ recBtn.addEventListener('click', ()=>{
     return;
   }
   if (!recCanvas){ recCanvas = document.createElement('canvas'); recCtx = recCanvas.getContext('2d'); }
+  // 1x de proposito: em 2x o desenho do video nao acompanha e o clipe sai picotado
   recCanvas.width = Math.round(innerWidth); recCanvas.height = Math.round(innerHeight);
   const stream = recCanvas.captureStream(30);
   const tipos = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm','video/mp4'];
