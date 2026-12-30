@@ -14,9 +14,9 @@
   .card{pointer-events:auto;background:rgba(255,255,255,.96);border-radius:16px;padding:12px 14px;
     box-shadow:0 8px 30px rgba(10,30,20,.18);max-width:520px;margin:0 auto}
   .topo{position:fixed;top:0;left:0;right:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
-    display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
+    display:flex;gap:8px;align-items:flex-start;justify-content:center;pointer-events:none;z-index:5}
   .selo{pointer-events:auto;background:rgba(255,255,255,.95);border-radius:14px;padding:9px 12px;
-    box-shadow:0 6px 22px rgba(10,30,20,.16);flex:1;min-width:0}
+    box-shadow:0 6px 22px rgba(10,30,20,.16);flex:1;min-width:0;max-width:560px}
   .selo h1{margin:0;font-size:14px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .selo p{margin:2px 0 0;font-size:11px;color:#5b6b62}
   .selo .num{font-size:20px;font-weight:800;color:var(--verde);letter-spacing:-.4px;line-height:1.1;margin-top:4px}
@@ -37,10 +37,8 @@
   #painel .wa{flex:1;background:var(--verde);color:#fff;text-align:center;padding:11px;border-radius:11px;
     font-weight:700;font-size:13px;text-decoration:none}
   #painel .x{width:40px;background:#eef2ee;font-size:16px;line-height:1;padding:0}
-  .credito{position:fixed;bottom:4px;right:8px;font-size:9px;color:rgba(20,40,30,.62);
-    background:rgba(255,255,255,.72);padding:3px 6px;border-radius:6px;z-index:4;max-width:calc(100% - 16px)}
-  #aviso{position:fixed;left:10px;bottom:4px;font-size:9px;color:rgba(20,40,30,.62);
-    background:rgba(255,255,255,.72);padding:3px 6px;border-radius:6px;z-index:4}
+  .notas{font-size:9px;line-height:1.4;color:#6a7a71;margin-top:9px;border-top:1px solid #e6ebe6;padding-top:7px}
+  .notas b{color:#40514a;font-weight:700}
 </style>
 </head>
 <body>
@@ -51,16 +49,16 @@
     <div class="num" id="cont">— <small>lotes</small></div>
     <div class="btns">
       <button id="geral" class="on">Visão geral</button>
-      <button id="livres">Só livres</button>
+      <button id="livres">Só à venda</button>
       <button id="noite">☾ Noite</button>
     </div>
     <div class="legenda">
-      <span><i style="background:#2fa86a"></i>Livre</span>
       <span><i style="background:#c0392b"></i>Vendido</span>
       <span><i style="background:#e08a2e"></i>Reservado</span>
-      <span><i style="background:#c8a24a"></i>Consultar</span>
+      <span><i style="background:#c8a24a"></i>A confirmar</span>
       <span><i style="background:#9aa4ac"></i>Não liberado</span>
     </div>
+    <div class="notas">Perspectiva ilustrativa · lotes: planta oficial do empreendimento (Grupo NB) · <b>situação de 01/11/2026</b>, confirmar disponibilidade com o consultor<br>Mapa e prédios: © OpenStreetMap (ODbL) + Microsoft Building Footprints (ODbL)</div>
   </div>
 </div>
 
@@ -79,8 +77,6 @@
     </div>
   </div>
 </div>
-<div id="aviso">Perspectiva ilustrativa · situação dos lotes de 01/11/2026, confirmar disponibilidade</div>
-<div class="credito">Mapa: © OpenStreetMap (ODbL) · lotes: planta oficial do empreendimento (Grupo NB)</div>
 
 <script type="importmap">
 {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js",
@@ -102,12 +98,12 @@ document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfe0ea);
-scene.fog = new THREE.Fog(0xd6e4ec, 7000, 22000);
+scene.fog = new THREE.Fog(0xd6e4ec, 14000, 52000);
 
 const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 5, 60000);
 const ctr = new OrbitControls(cam, renderer.domElement);
 ctr.enableDamping = true; ctr.dampingFactor = 0.08;
-ctr.maxPolarAngle = 1.45; ctr.minDistance = 300; ctr.maxDistance = 22000;
+ctr.maxPolarAngle = 1.45; ctr.minDistance = 300; ctr.maxDistance = 60000;
 
 const hemi = new THREE.HemisphereLight(0xffffff, 0xdfe7d8, 1.0); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-3000, 4200, 2600); scene.add(sun);
@@ -151,7 +147,7 @@ if (D.green?.length){
   scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:0xa8a094})));
 }
 
-// ---- prédios (OpenStreetMap)
+// ---- prédios (OpenStreetMap + Microsoft Building Footprints, ODbL)
 {
   const geos = [];
   for (const b of D.bld){
@@ -161,15 +157,25 @@ if (D.green?.length){
     if (shape.length < 3) continue;
     const g = new THREE.ExtrudeGeometry(new THREE.Shape(shape), {depth:h, bevelEnabled:false});
     g.rotateX(Math.PI/2); g.translate(0, h, 0);
+    const t = 0.90 + Math.random()*0.14;
+    const n = g.attributes.position.count, col = new Float32Array(n*3);
+    const nrm = g.attributes.normal;
+    for (let k=0;k<n;k++){
+      const up = nrm ? nrm.getY(k) : 0;
+      if (up > 0.5){ col[k*3]=0.72*t; col[k*3+1]=0.68*t; col[k*3+2]=0.63*t; }   // telhado
+      else         { col[k*3]=0.96*t; col[k*3+1]=0.94*t; col[k*3+2]=0.89*t; }   // parede
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col,3));
     geos.push(g);
   }
   if (geos.length) scene.add(new THREE.Mesh(mergeGeometries(geos),
-    new THREE.MeshLambertMaterial({color:0xf1eee6})));
+    new THREE.MeshLambertMaterial({vertexColors:true})));
+  window.__predios = D.bld.length;
 }
 
 // ---- lotes
 const CORES = {livre:0x2fa86a, vendido:0xc0392b, reservado:0xe08a2e, consultar:0xc8a24a, fechado:0x9aa4ac, '':0x9aa4ac};
-const NOME = {livre:'Livre', vendido:'Vendido', reservado:'Reservado', consultar:'Consultar', fechado:'Não liberado', '':'Consultar'};
+const NOME = {livre:'Livre', vendido:'Vendido', reservado:'Reservado', consultar:'A confirmar', fechado:'Não liberado', '':'A confirmar'};
 const LOTS = D.lots;
 let lotsMesh, lotsEdges, visiveis = new Set(LOTS.map((_,i)=>i));
 
@@ -217,7 +223,7 @@ const CENTRO = new THREE.Vector3(0,0,0);
   let sx=0, sz=0;
   for (const L of LOTS){ sx+=L.x; sz+=L.z; }
   CENTRO.set(sx/LOTS.length, 0, sz/LOTS.length);
-  cam.position.set(CENTRO.x+1500, 1250, CENTRO.z+1900);
+  cam.position.set(CENTRO.x+5200, 3500, CENTRO.z+6600);
   ctr.target.copy(CENTRO); ctr.update();
 }
 
@@ -233,12 +239,12 @@ rebuildMapa();
 let voando = null;
 function irPara(L){
   voando = {t:0, from:{p:cam.position.clone(), t:ctr.target.clone()},
-    to:{p:new THREE.Vector3(L.x+1500, 1150, L.z+1800), t:new THREE.Vector3(L.x, 0, L.z)}};
+    to:{p:new THREE.Vector3(L.x+1900, 1500, L.z+2300), t:new THREE.Vector3(L.x, 0, L.z)}};
 }
 function abrir(L){
   document.getElementById('painel').classList.add('on');
   document.getElementById('p-tit').textContent = 'Quadra ' + L.q + ' · lote ' + L.l;
-  document.getElementById('p-sub').textContent = NOME[L.a] ?? 'Consultar';
+  document.getElementById('p-sub').textContent = (NOME[L.a] ?? 'A confirmar') + ' · disponibilidade de 01/11/2026, confirmar com o consultor';
   document.getElementById('p-area').textContent = L.m2 ? (L.m2.toFixed(2).replace('.',',') + ' m²') : '—';
   document.getElementById('p-sit').textContent = NOME[L.a] ?? 'Consultar';
   document.getElementById('p-rua').textContent = L.rua || '—';
@@ -268,12 +274,12 @@ document.getElementById('geral').addEventListener('click', e=>{
   visiveis = new Set(LOTS.map((_,i)=>i));
   buildLots(null); rebuildMapa();
   voando = {t:0, from:{p:cam.position.clone(), t:ctr.target.clone()},
-    to:{p:new THREE.Vector3(CENTRO.x+1500, 1250, CENTRO.z+1900), t:CENTRO.clone()}};
+    to:{p:new THREE.Vector3(CENTRO.x+5200, 3500, CENTRO.z+6600), t:CENTRO.clone()}};
 });
 document.getElementById('livres').addEventListener('click', e=>{
   document.querySelectorAll('.btns button').forEach(b=>b.classList.remove('on'));
   e.target.classList.add('on');
-  const f = L => L.a === 'livre';
+  const f = L => L.a === 'consultar';
   visiveis = new Set(LOTS.map((_,i)=>i).filter(i=>f(LOTS[i])));
   buildLots(f); rebuildMapa();
 });
