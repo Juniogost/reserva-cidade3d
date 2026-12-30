@@ -58,7 +58,7 @@
       <span><i style="background:#c8a24a"></i>A confirmar</span>
       <span><i style="background:#9aa4ac"></i>Não liberado</span>
     </div>
-    <div class="notas">Perspectiva ilustrativa · lotes: planta oficial do empreendimento (Grupo NB) · <b>situação de 01/11/2026</b>, confirmar disponibilidade com o consultor<br>Mapa e prédios: © OpenStreetMap (ODbL) + Microsoft Building Footprints (ODbL)</div>
+    <div class="notas">Perspectiva ilustrativa · lotes: planta oficial do empreendimento (Grupo NB) · <b>situação de 01/11/2026</b>, confirmar disponibilidade com o consultor<br>Mapa e prédios: © OpenStreetMap (ODbL) + Microsoft Building Footprints (ODbL) · satélite: Esri, Maxar, Earthstar Geographics</div>
   </div>
 </div>
 
@@ -113,6 +113,37 @@ const chao = new THREE.Mesh(new THREE.PlaneGeometry(60000,60000),
   new THREE.MeshLambertMaterial({color:0xe6dcc4}));
 chao.rotation.x = -Math.PI/2; chao.position.y = -0.4; scene.add(chao);
 
+// ---- imagem de satelite (Esri World Imagery) — base larga + detalhe no centro
+let satMesh = null, satWide = null;
+{
+  const tw = new THREE.TextureLoader().load('sat_wide.jpg');
+  const gw = new THREE.PlaneGeometry(140591, 139608);
+  gw.rotateX(-Math.PI/2);
+  satWide = new THREE.Mesh(gw, new THREE.MeshBasicMaterial({map:tw}));
+  satWide.position.set(1924, 0.03, -2989);
+  scene.add(satWide);
+}
+{
+  const tex = new THREE.TextureLoader().load('sat.jpg');
+  tex.anisotropy = 4;
+  const w = 32219, h = 29085;            // dm (3222 x 2908 m)
+  const g = new THREE.PlaneGeometry(w, h);
+  g.rotateX(-Math.PI/2);
+  satMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({map:tex}));
+  satMesh.position.set(460, 0.05, -69);
+  scene.add(satMesh);
+}
+let satCore = null;
+{
+  const tc = new THREE.TextureLoader().load('sat_core.jpg');
+  tc.anisotropy = 8;
+  const gc = new THREE.PlaneGeometry(19038, 20359);
+  gc.rotateX(-Math.PI/2);
+  satCore = new THREE.Mesh(gc, new THREE.MeshBasicMaterial({map:tc}));
+  satCore.position.set(-273, 0.08, -69);
+  scene.add(satCore);
+}
+
 // ---- verde
 if (D.green?.length){
   const geos = [];
@@ -144,7 +175,7 @@ if (D.green?.length){
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
-  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:0xa8a094})));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:0x9a9287, transparent:true, opacity:0.28})));
 }
 
 // ---- prédios (OpenStreetMap + Microsoft Building Footprints, ODbL)
@@ -223,7 +254,8 @@ const CENTRO = new THREE.Vector3(0,0,0);
   let sx=0, sz=0;
   for (const L of LOTS){ sx+=L.x; sz+=L.z; }
   CENTRO.set(sx/LOTS.length, 0, sz/LOTS.length);
-  cam.position.set(CENTRO.x+5200, 3500, CENTRO.z+6600);
+  const f0 = cam.aspect < 1 ? Math.min(1.9, 1.05/cam.aspect) : 1;
+  cam.position.set(CENTRO.x+5200*f0, 3500*f0, CENTRO.z+6600*f0);
   ctr.target.copy(CENTRO); ctr.update();
 }
 
@@ -237,9 +269,11 @@ function rebuildMapa(){
 rebuildMapa();
 
 let voando = null;
+function fatorTela(){ return cam.aspect < 1 ? Math.min(2.2, 1.15/cam.aspect) : 1; }
 function irPara(L){
+  const f = fatorTela();
   voando = {t:0, from:{p:cam.position.clone(), t:ctr.target.clone()},
-    to:{p:new THREE.Vector3(L.x+1900, 1500, L.z+2300), t:new THREE.Vector3(L.x, 0, L.z)}};
+    to:{p:new THREE.Vector3(L.x+1900*f, 1500*f, L.z+2300*f), t:new THREE.Vector3(L.x, 0, L.z)}};
 }
 function abrir(L){
   document.getElementById('painel').classList.add('on');
@@ -294,6 +328,9 @@ document.getElementById('noite').addEventListener('click', e=>{
   hemi.intensity = noite ? 0.45 : 1.0;
   sun.intensity = noite ? 0.35 : 1.5;
   chao.material.color.setHex(noite ? 0x2b3444 : 0xe6dcc4);
+  if (satMesh) satMesh.material.color.setHex(noite ? 0x39415c : 0xffffff);
+  if (satWide) satWide.material.color.setHex(noite ? 0x2b3350 : 0xffffff);
+  if (satCore) satCore.material.color.setHex(noite ? 0x39415c : 0xffffff);
 });
 
 addEventListener('resize', ()=>{
