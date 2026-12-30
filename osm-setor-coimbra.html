@@ -906,8 +906,8 @@ function loop(){
   if (poiGroup.visible){
     for (const sp of poiSprites){
       const d=cam.position.distanceTo(sp.position);
-      const k=Math.max(0.45, Math.min(1.9, d/420));
-      const h=26*k;
+      const k=Math.max(0.5, Math.min(2.6, d/420));
+      const h=9*k;
       sp.scale.set(h*sp.userData.ratio, h, 1);
     }
   }
