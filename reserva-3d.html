@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Reserva do Parque · Jardim dos Jacarandás em 3D</title>
+<style>
+  :root{--verde:#1f7a4d;--dourado:#c8a24a;--tinta:#132018}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#cfe0ea;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:var(--tinta)}
+  canvas{display:block}
+  .hud{position:fixed;left:0;right:0;bottom:0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none;z-index:5}
+  .card{pointer-events:auto;background:rgba(255,255,255,.96);border-radius:16px;padding:12px 14px;
+    box-shadow:0 8px 30px rgba(10,30,20,.18);max-width:520px;margin:0 auto}
+  .topo{position:fixed;top:0;left:0;right:0;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;
+    display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:5}
+  .selo{pointer-events:auto;background:rgba(255,255,255,.95);border-radius:14px;padding:9px 12px;
+    box-shadow:0 6px 22px rgba(10,30,20,.16);flex:1;min-width:0}
+  .selo h1{margin:0;font-size:14px;font-weight:700;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .selo p{margin:2px 0 0;font-size:11px;color:#5b6b62}
+  .selo .num{font-size:20px;font-weight:800;color:var(--verde);letter-spacing:-.4px;line-height:1.1;margin-top:4px}
+  .selo .num small{font-size:11px;font-weight:600;color:#5b6b62;letter-spacing:0}
+  .btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  button{font:inherit;font-size:12px;font-weight:600;border:0;border-radius:10px;padding:7px 11px;
+    background:#eef2ee;color:#1d2a22;cursor:pointer}
+  button.on{background:var(--verde);color:#fff}
+  .legenda{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#40514a;margin-top:8px}
+  .legenda i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px}
+  #painel{display:none}
+  #painel.on{display:block}
+  #painel h2{margin:0;font-size:16px;font-weight:800}
+  #painel .sub{font-size:11.5px;color:#5b6b62;margin-top:2px}
+  #painel .linha{display:flex;gap:14px;margin-top:8px;font-size:12.5px}
+  #painel .linha b{display:block;font-size:14px}
+  #painel .bt{display:flex;gap:8px;margin-top:10px}
+  #painel .wa{flex:1;background:var(--verde);color:#fff;text-align:center;padding:11px;border-radius:11px;
+    font-weight:700;font-size:13px;text-decoration:none}
+  #painel .x{width:40px;background:#eef2ee;font-size:16px;line-height:1;padding:0}
+  .credito{position:fixed;bottom:4px;right:8px;font-size:9px;color:rgba(20,40,30,.62);
+    background:rgba(255,255,255,.72);padding:3px 6px;border-radius:6px;z-index:4;max-width:calc(100% - 16px)}
+  #aviso{position:fixed;left:10px;bottom:4px;font-size:9px;color:rgba(20,40,30,.62);
+    background:rgba(255,255,255,.72);padding:3px 6px;border-radius:6px;z-index:4}
+</style>
+</head>
+<body>
+<div class="topo">
+  <div class="selo">
+    <h1>Reserva do Parque · Jardim dos Jacarandás</h1>
+    <p>Senador Canedo — GO · cidade em 3D com os lotes</p>
+    <div class="num" id="cont">— <small>lotes</small></div>
+    <div class="btns">
+      <button id="geral" class="on">Visão geral</button>
+      <button id="livres">Só livres</button>
+      <button id="noite">☾ Noite</button>
+    </div>
+    <div class="legenda">
+      <span><i style="background:#2fa86a"></i>Livre</span>
+      <span><i style="background:#c0392b"></i>Vendido</span>
+      <span><i style="background:#e08a2e"></i>Reservado</span>
+      <span><i style="background:#c8a24a"></i>Consultar</span>
+      <span><i style="background:#9aa4ac"></i>Não liberado</span>
+    </div>
+  </div>
+</div>
+
+<div class="hud">
+  <div class="card" id="painel">
+    <h2 id="p-tit">—</h2>
+    <div class="sub" id="p-sub">—</div>
+    <div class="linha">
+      <div><span>Área</span><b id="p-area">—</b></div>
+      <div><span>Situação</span><b id="p-sit">—</b></div>
+      <div><span>Frente</span><b id="p-rua">—</b></div>
+    </div>
+    <div class="bt">
+      <a class="wa" id="p-wa" href="#">Falar no WhatsApp</a>
+      <button class="x" id="p-x">✕</button>
+    </div>
+  </div>
+</div>
+<div id="aviso">Perspectiva ilustrativa · situação dos lotes de 01/11/2026, confirmar disponibilidade</div>
+<div class="credito">Mapa: © OpenStreetMap (ODbL) · lotes: planta oficial do empreendimento (Grupo NB)</div>
+
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js",
+ "three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+
+const D = await (await fetch('reserva.json')).json();
+const S = 0.1;                       // dm -> m
+const Z = new THREE.Vector3(0,0,0);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xcfe0ea);
+scene.fog = new THREE.Fog(0xd6e4ec, 7000, 22000);
+
+const cam = new THREE.PerspectiveCamera(45, innerWidth/innerHeight, 5, 60000);
+const ctr = new OrbitControls(cam, renderer.domElement);
+ctr.enableDamping = true; ctr.dampingFactor = 0.08;
+ctr.maxPolarAngle = 1.45; ctr.minDistance = 300; ctr.maxDistance = 22000;
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0xdfe7d8, 1.0); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff4e0, 1.5); sun.position.set(-3000, 4200, 2600); scene.add(sun);
+
+// ---- chão
+const chao = new THREE.Mesh(new THREE.PlaneGeometry(60000,60000),
+  new THREE.MeshLambertMaterial({color:0xe6dcc4}));
+chao.rotation.x = -Math.PI/2; chao.position.y = -0.4; scene.add(chao);
+
+// ---- verde
+if (D.green?.length){
+  const geos = [];
+  for (const pts of D.green){
+    const shape = [];
+    for (let i=0;i<pts.length;i+=2) shape.push(new THREE.Vector2(pts[i], pts[i+1]));
+    if (shape.length < 3) continue;
+    const g = new THREE.ShapeGeometry(new THREE.Shape(shape));
+    g.rotateX(Math.PI/2); g.translate(0, 0.2, 0);
+    geos.push(g);
+  }
+  if (geos.length) scene.add(new THREE.Mesh(mergeGeometries(geos),
+    new THREE.MeshLambertMaterial({color:0x8fc46a})));
+}
+
+// ---- ruas (faixas, ~6 m de largura)
+{
+  const pos = [], LARG = 60;
+  for (const pts of D.roads){
+    for (let i=0;i+3<pts.length;i+=2){
+      const ax=pts[i], az=pts[i+1], bx=pts[i+2], bz=pts[i+3];
+      const dx=bx-ax, dz=bz-az, len=Math.hypot(dx,dz);
+      if (len < 1) continue;
+      const nx=-dz/len*LARG/2, nz=dx/len*LARG/2;
+      const y=0.25;
+      pos.push(ax+nx,y,az+nz, bx+nx,y,bz+nz, bx-nx,y,bz-nz,
+               ax+nx,y,az+nz, bx-nx,y,bz-nz, ax-nx,y,az-nz);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  scene.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color:0xa8a094})));
+}
+
+// ---- prédios (OpenStreetMap)
+{
+  const geos = [];
+  for (const b of D.bld){
+    const h = b[0]*S, pts = b.slice(1);
+    const shape = [];
+    for (let i=0;i<pts.length;i+=2) shape.push(new THREE.Vector2(pts[i], pts[i+1]));
+    if (shape.length < 3) continue;
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(shape), {depth:h, bevelEnabled:false});
+    g.rotateX(Math.PI/2); g.translate(0, h, 0);
+    geos.push(g);
+  }
+  if (geos.length) scene.add(new THREE.Mesh(mergeGeometries(geos),
+    new THREE.MeshLambertMaterial({color:0xf1eee6})));
+}
+
+// ---- lotes
+const CORES = {livre:0x2fa86a, vendido:0xc0392b, reservado:0xe08a2e, consultar:0xc8a24a, fechado:0x9aa4ac, '':0x9aa4ac};
+const NOME = {livre:'Livre', vendido:'Vendido', reservado:'Reservado', consultar:'Consultar', fechado:'Não liberado', '':'Consultar'};
+const LOTS = D.lots;
+let lotsMesh, lotsEdges, visiveis = new Set(LOTS.map((_,i)=>i));
+
+function buildLots(filtro){
+  if (lotsMesh){ scene.remove(lotsMesh); lotsMesh.geometry.dispose(); lotsMesh.material.dispose(); lotsMesh = null; }
+  if (lotsEdges){ scene.remove(lotsEdges); lotsEdges = null; }
+  const pos = [], col = [], idx = [];
+  const borda = [];
+  let n = 0;
+  for (let i=0;i<LOTS.length;i++){
+    const L = LOTS[i];
+    if (filtro && !filtro(L)) continue;
+    const w = 78, d = 118;                     // ~7,8 x 11,8 m
+    const x0 = L.x-w/2, x1 = L.x+w/2, z0 = L.z-d/2, z1 = L.z+d/2;
+    const c = new THREE.Color(CORES[L.a] ?? CORES['']);
+    const y = 0.6;
+    const base = pos.length/3;
+    pos.push(x0,y,z0, x1,y,z0, x1,y,z1, x0,y,z0, x1,y,z1, x0,y,z1);
+    for (let k=0;k<6;k++) col.push(c.r,c.g,c.b);
+    for (let k=0;k<6;k++) idx.push(base+k);
+    borda.push(x0,1,z0, x1,1,z0,  x1,1,z0, x1,1,z1,  x1,1,z1, x0,1,z1,  x0,1,z1, x0,1,z0);
+    n++;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx);
+  lotsMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({vertexColors:true, side:THREE.DoubleSide}));
+  lotsMesh.renderOrder = 2;
+  scene.add(lotsMesh);
+  const eg = new THREE.BufferGeometry();
+  eg.setAttribute('position', new THREE.Float32BufferAttribute(borda,3));
+  lotsEdges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({color:0x2a3a30, transparent:true, opacity:0.35}));
+  scene.add(lotsEdges);
+  document.getElementById('cont').innerHTML = n + ' <small>lotes</small>';
+}
+buildLots(null);
+
+// ---- contagem inicial
+document.getElementById('cont').innerHTML = LOTS.length + ' <small>lotes</small>';
+
+// ---- camera inicial
+const CENTRO = new THREE.Vector3(0,0,0);
+{
+  let sx=0, sz=0;
+  for (const L of LOTS){ sx+=L.x; sz+=L.z; }
+  CENTRO.set(sx/LOTS.length, 0, sz/LOTS.length);
+  cam.position.set(CENTRO.x+1500, 1250, CENTRO.z+1900);
+  ctr.target.copy(CENTRO); ctr.update();
+}
+
+// ---- toque no lote
+const ray = new THREE.Raycaster(); const p2 = new THREE.Vector2();
+let mapaIdx = [];
+function rebuildMapa(){
+  mapaIdx = [];
+  for (let i=0;i<LOTS.length;i++) if (visiveis.has(i)) mapaIdx.push(i);
+}
+rebuildMapa();
+
+let voando = null;
+function irPara(L){
+  voando = {t:0, from:{p:cam.position.clone(), t:ctr.target.clone()},
+    to:{p:new THREE.Vector3(L.x+1500, 1150, L.z+1800), t:new THREE.Vector3(L.x, 0, L.z)}};
+}
+function abrir(L){
+  document.getElementById('painel').classList.add('on');
+  document.getElementById('p-tit').textContent = 'Quadra ' + L.q + ' · lote ' + L.l;
+  document.getElementById('p-sub').textContent = NOME[L.a] ?? 'Consultar';
+  document.getElementById('p-area').textContent = L.m2 ? (L.m2.toFixed(2).replace('.',',') + ' m²') : '—';
+  document.getElementById('p-sit').textContent = NOME[L.a] ?? 'Consultar';
+  document.getElementById('p-rua').textContent = L.rua || '—';
+  const txt = encodeURIComponent('Olá! Vi o mapa 3D do Reserva do Parque (Jardim dos Jacarandás) e quero saber do lote Q' + L.q + ' L' + L.l + '.');
+  document.getElementById('p-wa').href = 'https://wa.me/5562981428585?text=' + txt;
+  irPara(L);
+}
+document.getElementById('p-x').addEventListener('click', ()=> document.getElementById('painel').classList.remove('on'));
+
+renderer.domElement.addEventListener('pointerdown', ev=>{
+  const r = renderer.domElement.getBoundingClientRect();
+  p2.x = ((ev.clientX-r.left)/r.width)*2-1;
+  p2.y = -((ev.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(p2, cam);
+  const hit = ray.intersectObject(lotsMesh, false);
+  if (!hit.length) return;
+  const k = Math.floor(hit[0].faceIndex/2);
+  const i = mapaIdx[k];
+  if (i == null) return;
+  abrir(LOTS[i]);
+});
+
+// ---- botões
+document.getElementById('geral').addEventListener('click', e=>{
+  document.querySelectorAll('.btns button').forEach(b=>b.classList.remove('on'));
+  e.target.classList.add('on');
+  visiveis = new Set(LOTS.map((_,i)=>i));
+  buildLots(null); rebuildMapa();
+  voando = {t:0, from:{p:cam.position.clone(), t:ctr.target.clone()},
+    to:{p:new THREE.Vector3(CENTRO.x+1500, 1250, CENTRO.z+1900), t:CENTRO.clone()}};
+});
+document.getElementById('livres').addEventListener('click', e=>{
+  document.querySelectorAll('.btns button').forEach(b=>b.classList.remove('on'));
+  e.target.classList.add('on');
+  const f = L => L.a === 'livre';
+  visiveis = new Set(LOTS.map((_,i)=>i).filter(i=>f(LOTS[i])));
+  buildLots(f); rebuildMapa();
+});
+let noite = false;
+const ceuDia = new THREE.Color(0xcfe0ea), ceuNoite = new THREE.Color(0x0a1222);
+document.getElementById('noite').addEventListener('click', e=>{
+  noite = !noite;
+  e.target.classList.toggle('on', noite);
+  e.target.textContent = noite ? '☀ Dia' : '☾ Noite';
+  scene.background = noite ? ceuNoite : ceuDia;
+  scene.fog.color.setHex(noite ? 0x121d30 : 0xd6e4ec);
+  hemi.intensity = noite ? 0.45 : 1.0;
+  sun.intensity = noite ? 0.35 : 1.5;
+  chao.material.color.setHex(noite ? 0x2b3444 : 0xe6dcc4);
+});
+
+addEventListener('resize', ()=>{
+  cam.aspect = innerWidth/innerHeight; cam.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+function loop(){
+  requestAnimationFrame(loop);
+  if (voando){
+    voando.t += 0.02;
+    const k = Math.min(voando.t,1), e = 1-Math.pow(1-k,3);
+    cam.position.lerpVectors(voando.from.p, voando.to.p, e);
+    ctr.target.lerpVectors(voando.from.t, voando.to.t, e);
+    if (k>=1) voando = null;
+  }
+  ctr.update();
+  renderer.render(scene, cam);
+}
+loop();
+window.__ready = true;
+window.__irPara = (q,l)=>{ const L = LOTS.find(x=>x.q===q&&x.l===l); if(L) abrir(L); return !!L; };
+window.__livres = ()=> LOTS.filter(L=>L.a==='livre').length;
+</script>
+</body>
+</html>
